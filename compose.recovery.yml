@@ -10,6 +10,7 @@ services:
     image: novateh-ssr:local
     pull_policy: never
     restart: unless-stopped
+    network_mode: bridge
     ports: ["127.0.0.1:3001:4000"]
     extra_hosts: ["ssr-api:host-gateway"]
     environment:

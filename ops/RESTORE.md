@@ -17,7 +17,10 @@ in the media directory.
    `docker build -f docker/ssr/Dockerfile.runtime -t novateh-ssr:local /path/to/dist`.
    Do not run the Angular compiler on a small production host. Build the backend
    image with `docker build -t novateh-backend:local .`.
-4. Start the services with `docker compose -f compose.recovery.yml up -d --no-build`.
+4. If the host filters incoming traffic, permit TCP 8300 only on the internal
+   Docker bridge to its gateway (for UFW: `ufw allow in on docker0 to "$BRIDGE_IP" port 8300 proto tcp`).
+   Do not expose 8300 on the public interface.
+   Start the services with `docker compose -f compose.recovery.yml up -d --no-build`.
    Verify `/v1/healthz/`, the home page, a product, admin lists, and representative
    image/document URLs via the loopback-only ingress at `http://127.0.0.1:8300`.
 5. Update DNS only after reviewing results. Check both domain names and valid TLS
