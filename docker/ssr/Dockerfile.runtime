@@ -1,0 +1,6 @@
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production PORT=4000
+COPY --chown=node:node novateh/ ./dist/novateh/
+USER node
+CMD ["node", "dist/novateh/server/server.mjs"]
