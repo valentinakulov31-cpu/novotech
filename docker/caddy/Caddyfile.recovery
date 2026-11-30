@@ -1,0 +1,48 @@
+(site_routes) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	@private path /admin /admin/* /static/imports/* /static/import_jobs/*
+	handle @private {
+		respond 404
+	}
+	handle_path /django-static/* {
+		root * /srv/staticfiles
+		file_server
+	}
+	handle_path /static/* {
+		root * /srv/media
+		file_server
+	}
+	handle /yandex_71cca7adca0a511c.html {
+		respond "<html><head></head><body>Verification: 71cca7adca0a511c</body></html>" 200
+	}
+	@django path /robots.txt /sitemap.xml /sitemap-*.xml /{$ADMIN_URL_PATH} /{$ADMIN_URL_PATH}/* /tinymce/* /v1/*
+	handle @django {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up Host nvt24.ru
+			header_up X-Forwarded-Proto https
+			header_down -Referrer-Policy
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3001
+	}
+}
+
+nvt24.ru {
+	import site_routes
+}
+
+www.nvt24.ru {
+	redir https://nvt24.ru{uri} permanent
+}
+
+# SSR and pre-cutover checks only. Never listen on a public interface here.
+http://:8300 {
+	bind 127.0.0.1 {$BRIDGE_IP}
+	import site_routes
+}

@@ -1,0 +1,37 @@
+services:
+  web:
+    extends: {file: docker-compose.yml, service: web}
+    image: novateh-backend:local
+    command: ["gunicorn", "django_shop.wsgi:application", "--bind", "127.0.0.1:8000", "--workers", "2", "--threads", "2", "--timeout", "120"]
+  import_worker:
+    extends: {file: docker-compose.yml, service: import_worker}
+    image: novateh-backend:local
+  frontend:
+    build: ../frontend
+    image: novateh-ssr:local
+    restart: unless-stopped
+    ports: ["127.0.0.1:3001:4000"]
+    extra_hosts: ["ssr-api:host-gateway"]
+    environment:
+      PORT: "4000"
+      SSR_API_ORIGIN: http://ssr-api:8300
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+  ingress:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      ADMIN_URL_PATH: ${ADMIN_URL_PATH:?required}
+      BRIDGE_IP: ${BRIDGE_IP:?docker bridge gateway required}
+    volumes:
+      - ./docker/caddy/Caddyfile.recovery:/etc/caddy/Caddyfile:ro
+      - /var/www/django_shop/staticfiles:/srv/staticfiles:ro
+      - /var/www/django_shop/media:/srv/media:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:
