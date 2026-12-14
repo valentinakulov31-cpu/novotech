@@ -11,10 +11,10 @@ from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from shop.catalog_cache import catalog_cache_version
-from shop.models import Brand, Group, Product
+from shop.models import Brand, Characteristic, Group, Product
 from shop.services.catalog_export import workbook_bytes_from_product_export
 from shop.services.catalog_visibility import set_catalog_visibility
-from shop.sitemaps import ProducerPagesSitemap, ProductPagesSitemap
+from shop.sitemaps import GroupPagesSitemap, ProducerPagesSitemap, ProductPagesSitemap
 from shop.views.products import build_popular_products_cache_key
 from shop.views.search import build_search_cache_key
 
@@ -65,6 +65,47 @@ class CatalogVisibilityTests(TestCase):
             self.assertEqual(self.api.get(reverse('brands-detail', args=[identifier])).status_code, 404)
         self.assertEqual(list(ProducerPagesSitemap().items()), [self.brand])
         self.assertEqual(set(ProductPagesSitemap().items()), {self.product, self.unbranded})
+
+    def test_empty_groups_disappear_from_storefront_and_return_when_products_are_shown(self):
+        Group.objects.create(name="Empty", slug="empty")
+        Characteristic.objects.create(group=self.group, name="Insulation", slug="insulation", data_type="text")
+
+        def check_public_groups(expected):
+            ids = [self.group.pk] if expected else []
+            for route in ("groups-list", "groups-tree"):
+                self.assertEqual([g["id"] for g in self.api.get(reverse(route)).json()], ids)
+            self.assertEqual(list(GroupPagesSitemap().items().values_list("pk", flat=True)), ids)
+            result = self.api.get(reverse("global-search"), {"q": self.group.name}).json()
+            self.assertEqual([g["id"] for g in result["results"]["groups"]], ids)
+            self.assertEqual(bool(result["results"]["characteristics"]), expected)
+            self.assertEqual(bool(result["navigation"]["group"]), expected)
+
+        check_public_groups(True)
+        self.action("product", "hide_selected", [self.unbranded.pk])
+        check_public_groups(True)
+        self.action("brand", "hide_selected", [self.brand.pk])
+        check_public_groups(False)
+        self.assertEqual(Group.objects.count(), 2)
+        self.assertEqual(self.group.products.count(), 4)
+        self.action("product", "show_selected", [self.unbranded.pk])
+        check_public_groups(True)
+        self.action("product", "hide_selected", [self.unbranded.pk])
+        self.action("brand", "show_selected", [self.brand.pk])
+        check_public_groups(True)
+
+    def test_group_tree_keeps_ancestors_only_for_nonempty_branches(self):
+        root = Group.objects.create(name="Root", slug="root")
+        parent = Group.objects.create(name="Branch", slug="branch", parent=root)
+        Group.objects.create(name="Empty", slug="empty", parent=parent)
+        self.group.parent = parent
+        self.group.save()
+        tree = self.api.get(reverse("groups-tree")).json()
+        self.assertEqual([node["id"] for node in tree], [root.pk])
+        children = tree[0]["children"]
+        self.assertEqual([node["id"] for node in children], [parent.pk])
+        self.assertEqual([node["id"] for node in children[0]["children"]], [self.group.pk])
+        set_catalog_visibility(Product.objects.all(), hidden=True)
+        self.assertEqual(self.api.get(reverse("groups-tree")).json(), [])
 
     def test_hidden_products_detail_and_nested_resources_are_unavailable(self):
         for product in (self.hidden, self.brand_product):

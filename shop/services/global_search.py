@@ -1,6 +1,6 @@
 from shop.filtering import apply_ranked_search, tokenize_query, tokenize_query_groups
 from shop.model_utils import normalize_search_token
-from shop.models import Brand, Characteristic, Group, Product
+from shop.models import Brand, Characteristic, Product
 from shop.search_presenters import (
     serialize_brand,
     serialize_characteristic,
@@ -8,6 +8,7 @@ from shop.search_presenters import (
     serialize_product,
 )
 from shop.seo import resolve_city
+from shop.services.catalog_visibility import public_groups
 
 
 def _serialize_search_debug_items(queryset):
@@ -86,7 +87,7 @@ def build_global_search_payload(query: str, city_slug: str | None = None, debug:
 
     groups = (
         apply_ranked_search(
-            Group.objects.select_related("parent"),
+            public_groups().select_related("parent"),
             query,
             exact_fields=group_fields,
             fuzzy_fields=group_fields,
@@ -107,7 +108,7 @@ def build_global_search_payload(query: str, city_slug: str | None = None, debug:
     )
     characteristics = (
         apply_ranked_search(
-            Characteristic.objects.select_related("group", "group__parent"),
+            Characteristic.objects.filter(group__in=public_groups()).select_related("group", "group__parent"),
             query,
             exact_fields=characteristic_fields,
             fuzzy_fields=characteristic_fields,

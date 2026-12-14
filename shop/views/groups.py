@@ -13,6 +13,7 @@ from shop.catalog_view_helpers import build_group_tree, build_group_with_product
 from shop.models import Group
 from shop.serializers import GroupSerializer, GroupCreateSerializer
 from shop.permissions import IsAdmin
+from shop.services.catalog_visibility import public_group_tree_nodes, public_groups
 from shop.view_transport_helpers import (
     create_instance_from_request,
     require_uploaded_file,
@@ -24,13 +25,13 @@ from shop.view_transport_helpers import (
 @extend_schema(tags=['groups'])
 @extend_schema_view(
     get=extend_schema(
-        summary='List all groups',
+        summary='List groups with visible products',
         responses={200: GroupSerializer(many=True)}
     )
 )
 class GroupListView(ListAPIView):
-    """List all groups"""
-    queryset = Group.objects.all()
+    """List groups that lead to nonempty storefront pages."""
+    queryset = public_groups().select_related("parent")
     serializer_class = GroupSerializer
     permission_classes = [AllowAny]
 
@@ -44,7 +45,7 @@ class GroupTreeView(APIView):
         responses={200: {'type': 'array'}}
     )
     def get(self, request):
-        groups = Group.objects.all()
+        groups = public_group_tree_nodes()
         city = resolve_request_city(request)
         tree = build_group_tree(groups, city=city)
         return Response(tree)

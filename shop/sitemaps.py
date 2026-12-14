@@ -1,6 +1,7 @@
 from django.contrib.sitemaps import Sitemap
 
-from shop.models import Brand, Group, News, Product, PUBLISH_STATUS_PUBLISHED
+from shop.models import Brand, News, Product, PUBLISH_STATUS_PUBLISHED
+from shop.services.catalog_visibility import public_groups
 
 
 class StaticPagesSitemap(Sitemap):
@@ -35,7 +36,7 @@ class GroupPagesSitemap(Sitemap):
     priority = 0.8
 
     def items(self):
-        return Group.objects.exclude(seo_robots__icontains="noindex").order_by("name", "id")
+        return public_groups().exclude(seo_robots__icontains="noindex").order_by("name", "id")
 
     def location(self, obj):
         return f"/group/{obj.slug}"
