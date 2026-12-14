@@ -1,6 +1,7 @@
 from django.db import transaction
 
 from shop.models import PublicOrder, PublicOrderItem
+from shop.services.mail_queue import enqueue_notifications
 
 
 def create_public_order(validated_data):
@@ -24,6 +25,7 @@ def create_public_order(validated_data):
                 for item in items
             ]
         )
+        enqueue_notifications(order=order)
 
     order.refresh_from_db()
     return order

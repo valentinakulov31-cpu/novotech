@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  <p>Проверочное письмо придёт только на указанный ящик. Если Mail.ru примет письмо, сайт начнёт
+     отправлять с этого адреса уведомления о заказах и заявках, включая ожидающие в очереди.</p>
+  {{ form.as_p }}
+  <div class="submit-row">
+    <input type="submit" class="default" value="Отправить проверочное письмо и подключить">
+    <a href="{% url 'admin:shop_emaildelivery_changelist' %}">Отмена</a>
+  </div>
+</form>
+{% endblock %}

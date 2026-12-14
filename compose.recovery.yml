@@ -6,6 +6,9 @@ services:
   import_worker:
     extends: {file: docker-compose.yml, service: import_worker}
     image: novateh-backend:local
+  mail_worker:
+    extends: {file: docker-compose.yml, service: mail_worker}
+    image: novateh-backend:local
   frontend:
     image: novateh-ssr:local
     pull_policy: never

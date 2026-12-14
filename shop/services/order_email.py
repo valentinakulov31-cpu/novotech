@@ -1,14 +1,14 @@
 import re
+from html import unescape
 
-from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
+from django.utils import timezone
 from django.utils.html import escape, strip_tags
 
 from shop.models import (
     EMAIL_NOTIFICATION_TYPE_INQUIRY,
     EMAIL_NOTIFICATION_TYPE_ORDER,
     Inquiry,
-    OrderEmailRecipient,
     OrderEmailSettings,
     PUBLISH_STATUS_PUBLISHED,
     PublicOrder,
@@ -28,15 +28,7 @@ def get_active_email_settings(notification_type: str):
     )
 
 
-def get_active_email_recipients():
-    return list(
-        OrderEmailRecipient.objects.filter(is_active=True)
-        .exclude(email="")
-        .values_list("email", flat=True)
-    )
-
-
-def _order_items_table(order: PublicOrder) -> str:
+def _order_items_table(items) -> str:
     item_rows = "".join(
         (
             "<tr>"
@@ -45,7 +37,7 @@ def _order_items_table(order: PublicOrder) -> str:
             f"<td style='padding:12px; border-bottom:1px solid #f2ece3;'>{item.qty}</td>"
             "</tr>"
         )
-        for item in order.items.select_related("product").all()
+        for item in items
     )
     return (
         "<table style='width:100%; border-collapse:collapse;'>"
@@ -59,14 +51,12 @@ def _order_items_table(order: PublicOrder) -> str:
     )
 
 
-def _order_items_text(order: PublicOrder) -> str:
-    return "\n".join(
-        f"{item.product.sku} - {item.product.name} x {item.qty}"
-        for item in order.items.select_related("product").all()
-    )
+def _created_at(instance):
+    return timezone.localtime(instance.created_at).strftime("%d.%m.%Y %H:%M %Z")
 
 
 def build_order_email_context(order: PublicOrder) -> dict:
+    items = list(order.items.select_related("product"))
     return {
         "order_id": order.id,
         "notification_id": order.id,
@@ -77,8 +67,9 @@ def build_order_email_context(order: PublicOrder) -> dict:
         "address": order.address or "",
         "comment": order.comment or "",
         "total_items": order.total_items,
-        "items_table": _order_items_table(order),
-        "items_text": _order_items_text(order),
+        "items_table": _order_items_table(items),
+        "items_text": "\n".join(f"{i.product.sku} - {i.product.name} x {i.qty}" for i in items),
+        "created_at": _created_at(order),
     }
 
 
@@ -91,13 +82,14 @@ def build_inquiry_email_context(inquiry: Inquiry) -> dict:
         "phone": inquiry.phone or "",
         "email": inquiry.email or "",
         "message": inquiry.message or "",
-        "created_at": inquiry.created_at.strftime("%d.%m.%Y %H:%M"),
+        "created_at": _created_at(inquiry),
     }
 
 
 def _sample_order_context() -> dict:
     return {
         "order_id": 123,
+        "created_at": "21.05.2026 15:30 UTC",
         "name": "Иван Петров",
         "phone": "+7 (999) 000-11-22",
         "email": "ivan@example.com",
@@ -272,68 +264,41 @@ def _wrap_email_shell(subject: str, notification_type: str, main_html: str, foot
     )
 
 
-def build_notification_email_html(notification_type: str, context: dict, email_settings: OrderEmailSettings | None) -> str:
-    if email_settings:
-        intro_html = render_email_template(email_settings.intro_html or "", context)
-        body_html = render_email_template(email_settings.body_html or "", context)
-        footer_html = render_email_template(email_settings.footer_html or "", context)
-        subject_template = email_settings.subject
-    else:
-        intro_html = ""
-        body_html = (
-            _build_order_default_body(context)
-            if notification_type == EMAIL_NOTIFICATION_TYPE_ORDER
-            else _build_inquiry_default_body(context)
-        )
-        footer_html = ""
-        subject_template = (
-            "Заказ #{{order_id}} от {{name}} {{phone}}"
-            if notification_type == EMAIL_NOTIFICATION_TYPE_ORDER
-            else "Заявка #{{inquiry_id}} от {{name}} {{phone}}"
-        )
-
-    subject = render_email_template(subject_template, context, escape_values=False)
-    return _wrap_email_shell(subject, notification_type, f"{intro_html}{body_html}", footer_html)
+def _render_notification(notification_type, context, template):
+    is_order = notification_type == EMAIL_NOTIFICATION_TYPE_ORDER
+    fallback = "Заказ #{{order_id}} от {{name}} {{phone}}" if is_order else "Заявка #{{inquiry_id}} от {{name}} {{phone}}"
+    subject = render_email_template((template and template.subject) or fallback, context, escape_values=False)
+    subject = " ".join(subject.split())[:255]
+    intro = render_email_template(template and template.intro_html, context)
+    body = render_email_template(template and template.body_html, context)
+    if not body.strip():
+        body = _build_order_default_body(context) if is_order else _build_inquiry_default_body(context)
+    footer = render_email_template(template and template.footer_html, context)
+    return subject, _wrap_email_shell(subject, notification_type, intro + body, footer)
 
 
 def build_notification_preview_html(notification_type: str, email_settings: OrderEmailSettings | None) -> str:
     context = _sample_order_context() if notification_type == EMAIL_NOTIFICATION_TYPE_ORDER else _sample_inquiry_context()
-    return build_notification_email_html(notification_type, context, email_settings)
+    return _render_notification(notification_type, context, email_settings)[1]
 
 
-def _send_notification(notification_type: str, context: dict) -> bool:
-    recipients = get_active_email_recipients()
-    if not recipients:
-        return False
-
-    email_settings = get_active_email_settings(notification_type)
-    subject_template = (
-        email_settings.subject
-        if email_settings and email_settings.subject
-        else (
-            "Заказ #{{order_id}} от {{name}} {{phone}}"
-            if notification_type == EMAIL_NOTIFICATION_TYPE_ORDER
-            else "Заявка #{{inquiry_id}} от {{name}} {{phone}}"
-        )
-    )
-    subject = render_email_template(subject_template, context, escape_values=False)
-    html_body = build_notification_email_html(notification_type, context, email_settings)
-    text_body = strip_tags(html_body)
-
+def delivery_message(delivery, connection, sender):
+    if delivery.order_id:
+        kind = EMAIL_NOTIFICATION_TYPE_ORDER
+        context = build_order_email_context(delivery.order)
+    else:
+        kind = EMAIL_NOTIFICATION_TYPE_INQUIRY
+        context = build_inquiry_email_context(delivery.inquiry)
+    subject, html_body = _render_notification(kind, context, get_active_email_settings(kind))
+    text = re.sub(r"<(?:br\b[^>]*|/(?:p|tr|div|h[1-6]))>", "\n", html_body, flags=re.I)
+    text = unescape(strip_tags(re.sub("</td>", "  ", text, flags=re.I)))
     message = EmailMultiAlternatives(
         subject=subject,
-        body=text_body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        to=recipients,
+        body="\n".join(line.strip() for line in text.splitlines() if line.strip()),
+        from_email=sender,
+        to=[delivery.address],
+        reply_to=[context["email"]] if context["email"] else [],
+        connection=connection,
     )
     message.attach_alternative(html_body, "text/html")
-    message.send(fail_silently=False)
-    return True
-
-
-def send_public_order_notification(order: PublicOrder) -> bool:
-    return _send_notification(EMAIL_NOTIFICATION_TYPE_ORDER, build_order_email_context(order))
-
-
-def send_inquiry_notification(inquiry: Inquiry) -> bool:
-    return _send_notification(EMAIL_NOTIFICATION_TYPE_INQUIRY, build_inquiry_email_context(inquiry))
+    return message

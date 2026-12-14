@@ -38,7 +38,7 @@ from shop.models_catalog import (
 )
 from shop.models_cache import CatalogCacheVersion
 from shop.models_content import Agent, ContactInfo, HtmlContent, Inquiry, News, NewsAttachment, Sert, Slider
-from shop.models_orders import OrderEmailRecipient, OrderEmailSettings, PublicOrder, PublicOrderItem
+from shop.models_orders import EmailDelivery, OrderEmailRecipient, OrderEmailSettings, PublicOrder, PublicOrderItem
 
 
 def normalize_search_token(value: str) -> str:

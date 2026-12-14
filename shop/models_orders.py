@@ -114,3 +114,40 @@ class OrderEmailSettings(models.Model):
     @property
     def is_active(self):
         return self.status == PUBLISH_STATUS_PUBLISHED
+
+
+class EmailDelivery(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ожидает отправки"
+        SENDING = "sending", "Отправляется"
+        SENT = "sent", "Принято почтовым сервером"
+        FAILED = "failed", "Не отправлено"
+        CANCELLED = "cancelled", "Отменено"
+
+    order = models.ForeignKey(PublicOrder, on_delete=models.CASCADE, null=True, verbose_name="Заказ")
+    inquiry = models.ForeignKey("shop.Inquiry", on_delete=models.CASCADE, null=True, verbose_name="Заявка")
+    recipient = models.ForeignKey(OrderEmailRecipient, on_delete=models.SET_NULL, null=True)
+    address = models.EmailField("Получатель")
+    status = models.CharField("Состояние", max_length=12, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveIntegerField("Попытки", default=0)
+    next_attempt = models.DateTimeField("Следующая попытка", default=timezone.now)
+    last_error = models.CharField("Причина", max_length=180, blank=True)
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+    sent_at = models.DateTimeField("Отправлено", null=True)
+
+    class Meta:
+        verbose_name = "Письмо"
+        verbose_name_plural = "Журнал отправки писем"
+        indexes = [models.Index(fields=["status", "next_attempt"])]
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(order__isnull=False, inquiry__isnull=True)
+                | models.Q(order__isnull=True, inquiry__isnull=False),
+                name="delivery_single_source",
+            ),
+            models.UniqueConstraint(fields=["order", "address"], name="delivery_per_order_address"),
+            models.UniqueConstraint(fields=["inquiry", "address"], name="delivery_per_inquiry_address"),
+        ]
+
+    def __str__(self):
+        return f"Заказ №{self.order_id}" if self.order_id else f"Заявка №{self.inquiry_id}"

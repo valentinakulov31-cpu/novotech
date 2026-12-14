@@ -44,6 +44,7 @@ ADMIN_SECTION_ORDER = [
         [
             "shop.Inquiry",
             "shop.PublicOrder",
+            "shop.EmailDelivery",
         ],
     ),
     (
@@ -79,6 +80,7 @@ ADMIN_MODEL_NAMES = {
     "shop.City": "SEO-города",
     "shop.Inquiry": "Заявки",
     "shop.PublicOrder": "Заказы",
+    "shop.EmailDelivery": "Журнал отправки писем",
     "shop.OrderEmailSettings": "Шаблоны писем",
     "shop.OrderEmailRecipient": "Получатели писем",
     "auth.User": "Пользователи",

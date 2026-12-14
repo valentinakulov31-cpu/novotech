@@ -1,5 +1,4 @@
-import logging
-
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -7,11 +6,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from shop.serializers import InquiryCreateSerializer, InquirySerializer
-from shop.services.order_email import send_inquiry_notification
+from shop.services.mail_queue import enqueue_notifications
 from shop.view_transport_helpers import create_instance_from_request
-
-
-logger = logging.getLogger(__name__)
 
 
 @extend_schema(
@@ -24,9 +20,7 @@ class InquiryCreateView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        inquiry = create_instance_from_request(InquiryCreateSerializer, request)
-        try:
-            send_inquiry_notification(inquiry)
-        except Exception:
-            logger.exception("Failed to send inquiry notification for inquiry_id=%s", inquiry.id)
+        with transaction.atomic():
+            inquiry = create_instance_from_request(InquiryCreateSerializer, request)
+            enqueue_notifications(inquiry=inquiry)
         return Response(InquirySerializer(inquiry).data, status=status.HTTP_201_CREATED)

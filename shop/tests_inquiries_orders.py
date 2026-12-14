@@ -4,6 +4,7 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
+from shop.services.mail_queue import deliver_next
 
 from shop.models import Brand, Group, Inquiry, OrderEmailRecipient, OrderEmailSettings, PUBLISH_STATUS_PUBLISHED, Product, PublicOrder
 
@@ -151,6 +152,8 @@ class PublicOrderEmailTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertTrue(deliver_next(mail.get_connection(), "sales@example.com"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["sales@example.com"])
         self.assertEqual(mail.outbox[0].subject, "Р—Р°РєР°Р· СЃ С„СЂРѕРЅС‚Р°")
@@ -160,6 +163,9 @@ class PublicOrderEmailTests(TestCase):
         self.assertIn("<!DOCTYPE html>", html_body)
         self.assertIn("background:#ffd400", html_body)
         self.assertIn("НОВАТЕХ", html_body)
+        self.assertIn("EMAIL-1", html_body)
+        self.assertEqual(mail.outbox[0].reply_to, ["ivan@example.com"])
+        self.assertFalse(deliver_next(mail.get_connection(), "sales@example.com"))
 
     def test_public_order_skips_email_without_active_recipients(self):
         self.recipient.is_active = False

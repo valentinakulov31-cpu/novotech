@@ -18,11 +18,26 @@ services:
     environment:
       RUN_MIGRATIONS: "1"
       RUN_COLLECTSTATIC: "1"
+      NOTIFICATION_MAIL_DIR: /run/novateh-mail
       STATIC_ROOT: /app/staticfiles
       MEDIA_ROOT: /app/media
     volumes:
       - /var/www/django_shop/staticfiles:/app/staticfiles
       - /var/www/django_shop/media:/app/media
+      - /var/lib/novateh/mail:/run/novateh-mail
+  mail_worker:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      RUN_MIGRATIONS: "0"
+      RUN_COLLECTSTATIC: "0"
+      NOTIFICATION_MAIL_DIR: /run/novateh-mail
+    command: ["python", "manage.py", "process_mail"]
+    volumes:
+      - /var/lib/novateh/mail:/run/novateh-mail:ro
   import_worker:
     build: .
     container_name: novotech_import_worker

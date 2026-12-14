@@ -1,0 +1,17 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+<div class="module">
+  {% if sender %}
+    <p>Отправитель: <strong>{{ sender }}</strong></p>
+  {% else %}
+    <p class="errornote">Почта не подключена. Письма останутся в очереди до настройки отправителя.</p>
+  {% endif %}
+  {% if not recipient_count %}
+    <p class="errornote">Нет активных получателей. Для новых заказов и заявок письма создаваться не будут.</p>
+  {% else %}
+    <p>Активных получателей: {{ recipient_count }}. Каждому уходит отдельное письмо.</p>
+  {% endif %}
+  {% if can_configure %}<p><a href="{% url 'admin:shop_emaildelivery_sender' %}">Подключить или сменить ящик Mail.ru</a></p>{% endif %}
+</div>
+{{ block.super }}
+{% endblock %}

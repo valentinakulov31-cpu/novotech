@@ -62,9 +62,9 @@ class OrderEmailSettingsAdminForm(HtmlTableSanitizerMixin, forms.ModelForm):
             mce_attrs={"height": 380},
         )
         self.fields["body_html"].help_text = (
-            "For order templates: {{order_id}}, {{name}}, {{phone}}, {{email}}, {{address}}, "
-            "{{comment}}, {{total_items}}, {{items_table}}, {{items_text}}. "
-            "For inquiry templates: {{inquiry_id}}, {{name}}, {{phone}}, {{email}}, {{message}}, {{created_at}}."
+            "Оставьте поле пустым для стандартного письма. Общие поля: {{name}}, {{phone}}, {{email}}, {{created_at}}. "
+            "Заказ: {{order_id}}, {{address}}, {{comment}}, {{total_items}}, {{items_table}}, {{items_text}}. "
+            "Заявка: {{inquiry_id}}, {{message}}."
         )
         self.fields["footer_html"].widget = TinyMCE(
             attrs={"cols": 120, "rows": 14},

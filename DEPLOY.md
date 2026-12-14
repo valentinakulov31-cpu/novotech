@@ -84,14 +84,7 @@ SECURE_HSTS_PRELOAD=False
 
 FRAME_ANCESTOR_ORIGINS='self'
 
-EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_HOST_USER=your-gmail@gmail.com
-EMAIL_HOST_PASSWORD=your-gmail-app-password
-EMAIL_USE_TLS=True
-EMAIL_USE_SSL=False
-DEFAULT_FROM_EMAIL=your-gmail@gmail.com
+EMAIL_TIMEOUT=12
 
 RUN_MIGRATIONS=1
 RUN_COLLECTSTATIC=1
@@ -105,6 +98,35 @@ CATALOG_IMPORT_QUEUE_NAME=catalog_import_jobs
 cd /root/project_shop/novotech
 nano .env
 ```
+
+### Почта для новых заказов и заявок
+
+Формы «Контакты» и «Задать вопрос» используют /v1/inquiries, корзина использует
+/v1/public-orders. Для каждой новой записи в той же транзакции создаётся письмо
+на каждый активный адрес из «Получатели писем». Записи до миграции не рассылаются.
+При отсутствии получателей письма не создаются. При отключении или изменении адреса
+ранее созданное, но ещё не отправленное письмо отменяется. Письма клиентам не отправляются.
+
+1. Создать приватную папку на хосте: `install -d -m 0700 /var/lib/novateh/mail`.
+   Она доступна web для записи, mail_worker только для чтения. Не публиковать её
+   через static/media, не класть в Git. Резервировать отдельно от БД как секрет.
+2. Запустить web и mail_worker из одной версии после миграций. Для восстановления:
+   `docker compose -f compose.recovery.yml up -d --no-deps web mail_worker`.
+3. По HTTPS под суперпользователем открыть «Заявки и заказы» → «Журнал отправки писем»
+   → «Подключить или сменить ящик Mail.ru». Нужен отдельный пароль приложения.
+   Сначала отправляется тест только на сам ящик. После приёма письма сервером
+   настройки сохраняются в mailru.json, очередь запускается без перезапуска.
+   Проверить входящие и папку «Спам»: приём SMTP не подтверждает доставку во входящие.
+4. Для другого SMTP использовать переменные из docker.env.example, пересоздать web и
+   mail_worker. Сохранённый mailru.json имеет приоритет; перед переключением убрать
+   его из подключённого каталога. Не задавать TLS и SSL одновременно.
+
+Очередь хранится в PostgreSQL. Без настроек она ждёт, не расходуя попытки.
+После сбоя запланированы повторы через 1, 5, 15, 60, 180 и 360 минут. При исчерпании
+попыток исправить причину и выбрать в журнале «Повторить отправку неудачных писем».
+После остановки обработчика прерванные задания доступны повторно через 10 минут.
+Если процесс завершился между приёмом письма SMTP и фиксацией результата, возможен дубль.
+Проверка: `docker compose -f compose.recovery.yml logs --tail=50 mail_worker`.
 
 ## 3. Docker-запуск
 
@@ -261,7 +283,7 @@ docker compose exec web python manage.py process_import_jobs --once
 помечен как опциональный профиль `bundled-redis` и по умолчанию не стартует. Для встроенного контейнерного Redis:
 
 ```bash
-docker compose --profile bundled-redis up -d redis web import_worker
+docker compose --profile bundled-redis up -d redis web import_worker mail_worker
 ```
 
 В колонках `media_urls`, `gallery_urls`, `document_urls`, `certificate_urls` можно указывать:
