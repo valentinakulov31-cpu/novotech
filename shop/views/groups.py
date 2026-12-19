@@ -13,7 +13,7 @@ from shop.catalog_view_helpers import build_group_tree, build_group_with_product
 from shop.models import Group
 from shop.serializers import GroupSerializer, GroupCreateSerializer
 from shop.permissions import IsAdmin
-from shop.services.catalog_visibility import public_group_tree_nodes, public_groups
+from shop.services.catalog_visibility import public_group_tree_nodes
 from shop.view_transport_helpers import (
     create_instance_from_request,
     require_uploaded_file,
@@ -31,9 +31,15 @@ from shop.view_transport_helpers import (
 )
 class GroupListView(ListAPIView):
     """List groups that lead to nonempty storefront pages."""
-    queryset = public_groups().select_related("parent")
+    queryset = Group.objects.all()
     serializer_class = GroupSerializer
     permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        groups = public_group_tree_nodes()
+        if self.request.query_params.get("roots_only") == "true":
+            return [group for group in groups if group.parent_id is None]
+        return groups
 
 
 @extend_schema(tags=['groups'])

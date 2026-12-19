@@ -68,7 +68,7 @@ class CatalogFacetApiTests(CatalogApiFixtureBase):
         self.assertEqual(len(data), 1)
         self.assertEqual(data[0]["sku"], "ER-0001")
 
-    def test_products_list_supports_popular_random_four(self):
+    def test_products_list_supports_popular_four(self):
         cache.clear()
         for index in range(9):
             Product.objects.create(

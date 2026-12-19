@@ -14,8 +14,6 @@ def invalidate_catalog_cache(*, using="default"):
         versions.get_or_create(pk=1, defaults={"token": token})
 
 
-def catalog_changed(sender, *, using, raw=False, created=False, **kwargs):
-    # Keep the cached random selection stable when new items are added.
-    # Edits and deletions must invalidate payloads in every web worker.
-    if not raw and not created:
+def catalog_changed(sender, *, instance, using, raw=False, created=False, **kwargs):
+    if not raw and (not created or getattr(instance, "rating", 0)):
         invalidate_catalog_cache(using=using)

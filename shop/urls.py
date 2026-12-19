@@ -21,6 +21,7 @@ from shop.views.serts import SertListView
 from shop.views.slider import SliderListView
 from shop.views.inquiries import InquiryCreateView
 from shop.views.filters import GroupFiltersView, GlobalFiltersView
+from shop.views.catalog_views import CatalogViewEvent
 from shop.views.search import GlobalSearchView
 from shop.views.catalog import CatalogResultsView, CatalogFacetsView
 from shop.views.public_orders import PublicOrderCreateView
@@ -38,6 +39,7 @@ urlpatterns = [
     path('brands/<str:brand_identifier>', BrandProductsGroupedView.as_view(), name='brands-detail'),
     
     # Groups
+    path('groups/<int:pk>/view', CatalogViewEvent.as_view(kind='groups'), name='group-view'),
     path('groups', GroupListView.as_view(), name='groups-list'),
     path('groups', GroupCreateView.as_view(), name='groups-create'),
     path('groups/tree', GroupTreeView.as_view(), name='groups-tree'),
@@ -45,6 +47,7 @@ urlpatterns = [
     path('groups/<str:group_identifier>', GroupWithProductsView.as_view(), name='groups-detail'),
     
     # Products
+    path('products/<int:pk>/view', CatalogViewEvent.as_view(kind='products'), name='product-view'),
     path('products', ProductListView.as_view(), name='products-list'),
     path('products/filter', ProductFilterView.as_view(), name='products-filter'),
     path('products/filters', GlobalFiltersView.as_view(), name='global-filters'),

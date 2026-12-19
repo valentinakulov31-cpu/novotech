@@ -34,11 +34,20 @@ class CityAdmin(admin.ModelAdmin):
     fields = ("name", "slug", "name_in_prepositional", "sort_order", "is_active")
 
 
+class RankingAdminMixin:
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("stats")
+
+    @admin.display(description="Просмотры", ordering="stats__count")
+    def view_count(self, obj):
+        return getattr(getattr(obj, "stats", None), "count", 0)
+
+
 @admin.register(Group)
-class GroupAdmin(TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelAdmin):
+class GroupAdmin(RankingAdminMixin, TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelAdmin):
     form = GroupAdminForm
-    list_display = ("id", "name", "slug", "parent", "sort_order", "media_preview")
-    list_editable = ("sort_order",)
+    list_display = ("id", "name", "slug", "parent", "rating", "view_count", "sort_order", "media_preview")
+    list_editable = ("sort_order", "rating")
     ordering = ("sort_order", "name", "id")
     search_fields = ("name", "slug", "seo_title", "seo_h1")
     list_filter = ("parent",)
@@ -50,6 +59,7 @@ class GroupAdmin(TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelA
                 "classes": ("tabbed-fieldset",),
                 "fields": (
                     "parent",
+                    "rating",
                     "sort_order",
                     "name",
                     "slug",
@@ -158,7 +168,7 @@ class GroupAdmin(TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelA
 
 
 @admin.register(Product)
-class ProductAdmin(CatalogVisibilityAdminMixin, ProductAdminImportExportMixin):
+class ProductAdmin(RankingAdminMixin, CatalogVisibilityAdminMixin, ProductAdminImportExportMixin):
     form = ProductAdminForm
 
 

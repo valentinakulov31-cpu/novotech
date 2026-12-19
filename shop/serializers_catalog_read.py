@@ -29,7 +29,7 @@ class CitySerializer(serializers.ModelSerializer):
 
 
 class GroupSerializer(SeoContextSerializerMixin, serializers.ModelSerializer):
-    parent_id = serializers.IntegerField(source="parent.id", allow_null=True, read_only=True)
+    parent_id = serializers.IntegerField(allow_null=True, read_only=True)
     seo = serializers.SerializerMethodField()
 
     class Meta:

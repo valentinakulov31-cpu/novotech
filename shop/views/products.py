@@ -21,6 +21,7 @@ from shop.filtering import (
 )
 from shop.product_presenters import serialize_product_detail_payload
 from shop.models import Product
+from shop.services.catalog_ranking import ranked
 from shop.serializers import (
     ProductSerializer,
     ProductCreateSerializer,
@@ -34,7 +35,7 @@ from shop.view_transport_helpers import (
 )
 
 
-POPULAR_PRODUCTS_CACHE_TTL = 50 * 60
+POPULAR_PRODUCTS_CACHE_TTL = 60
 
 
 def build_popular_products_cache_key(query_params):
@@ -57,7 +58,7 @@ def build_popular_products_cache_key(query_params):
             OpenApiParameter(name='min_price', description='Minimum price', required=False, type=float),
             OpenApiParameter(name='max_price', description='Maximum price', required=False, type=float),
             OpenApiParameter(name='available', description='Filter by availability', required=False, type=bool),
-            OpenApiParameter(name='popular', description='Return 4 random products', required=False, type=bool),
+            OpenApiParameter(name='popular', description='Top 4 by priority and views', required=False, type=bool),
             OpenApiParameter(name='attr.<slug>', description='Repeatable attribute filter, comma separated values allowed', required=False, type=str),
         ],
         responses={200: ProductSerializer(many=True)}
@@ -95,7 +96,7 @@ class ProductListView(ListAPIView):
             payload,
         )
         if parse_bool(self.request.query_params.get('popular')) is True:
-            return queryset.order_by('?')[:4]
+            return ranked(queryset)[:4]
         return queryset
 
 

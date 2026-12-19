@@ -1,6 +1,8 @@
 from shop.models import Product
 from shop.product_presenters import serialize_public_group_summary, serialize_public_product_summary
 from shop.seo import build_group_seo
+from shop.services.catalog_ranking import ranked
+from shop.services.catalog_visibility import group_branch_ids, public_group_tree_nodes
 
 
 def build_group_tree(groups, city=None):
@@ -30,13 +32,20 @@ def build_group_tree(groups, city=None):
 
 
 def build_group_with_products_payload(group, *, city=None):
-    products = Product.objects.visible().filter(group=group)
+    nodes = public_group_tree_nodes()
+    branch = group_branch_ids(ids=[group.pk], nodes=nodes)
+    products = ranked(Product.objects.visible().filter(group_id__in=branch)).select_related(
+        "group", "brand"
+    ).prefetch_related("media_files")
     products_list = [
-        serialize_public_product_summary(product, city=city, group_slug=group.slug)
+        serialize_public_product_summary(product, city=city)
         for product in products
     ]
     return {
         "category": serialize_public_group_summary(group, city=city),
+        "children": [
+            serialize_public_group_summary(child, city=city) for child in nodes if child.parent_id == group.pk
+        ],
         "products": products_list,
     }
 

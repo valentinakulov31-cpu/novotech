@@ -4,6 +4,8 @@ from django.db.models.functions import Cast, Replace
 from shop.filtering_catalog_payload import normalize_catalog_payload
 from shop.filtering_search import apply_ranked_search, parse_decimal, tokenize_query
 from shop.models import Product, ProductCharacteristic
+from shop.services.catalog_ranking import ranked
+from shop.services.catalog_visibility import group_branch_ids
 
 
 def build_catalog_base_queryset(payload, queryset=None, exclude=None):
@@ -25,13 +27,13 @@ def build_catalog_base_queryset(payload, queryset=None, exclude=None):
     if context["group_id"] and not exclude.get("base_group"):
         group_ids.append(context["group_id"])
     if context["group_slug"] and not exclude.get("base_group"):
-        queryset = queryset.filter(group__slug=context["group_slug"])
+        queryset = queryset.filter(group_id__in=group_branch_ids(slugs=[context["group_slug"]]))
     if filters["group_ids"] and not exclude.get("base_group"):
         group_ids.extend(filters["group_ids"])
     if filters["group_slugs"] and not exclude.get("base_group"):
-        queryset = queryset.filter(group__slug__in=filters["group_slugs"])
+        queryset = queryset.filter(group_id__in=group_branch_ids(slugs=filters["group_slugs"]))
     if group_ids:
-        queryset = queryset.filter(group_id__in=group_ids)
+        queryset = queryset.filter(group_id__in=group_branch_ids(ids=group_ids))
 
     brand_ids = list(filters["brand_ids"])
     if context["brand_id"] and not exclude.get("base_brand"):
@@ -122,7 +124,7 @@ def apply_catalog_sort(queryset, payload):
     if sort == "name_desc":
         return queryset.order_by("-name", "id")
     if sort == "popular":
-        return queryset.order_by("?")
+        return ranked(queryset)
     if q:
         return queryset.order_by("-search_rank", "name", "id")
     return queryset.order_by("name", "id")

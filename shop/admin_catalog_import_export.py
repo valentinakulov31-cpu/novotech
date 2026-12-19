@@ -21,7 +21,8 @@ from shop.services import media_assets as media_assets_service
 class ProductAdminImportExportMixin(TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelAdmin):
     change_list_template = "admin/shop/product/change_list.html"
     inlines = [ProductMediaInline, ProductGalleryItemInline, ProductCertificateInline]
-    list_display = ("id", "name", "sku", "brand", "group", "shared_gallery", "price", "available", "is_hidden", "media_preview")
+    list_display = ("id", "name", "sku", "rating", "view_count", "brand", "group", "shared_gallery", "price", "available", "is_hidden", "media_preview")
+    list_editable = ("rating",)
     search_fields = ("name", "sku", "slug", "search_tsv", "seo_title", "seo_h1")
     autocomplete_fields = ("brand", "group", "shared_gallery")
     list_filter = ("available", "is_hidden", "brand", "group", "shared_gallery")
@@ -33,6 +34,7 @@ class ProductAdminImportExportMixin(TabbedFieldsetsAdminMixin, MediaPreviewAdmin
                 "classes": ("tabbed-fieldset",),
                 "fields": (
                     "sku",
+                    "rating",
                     "slug",
                     "name",
                     "price",

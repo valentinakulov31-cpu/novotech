@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -68,7 +69,17 @@ class City(models.Model):
         super().save(*args, **kwargs)
 
 
-class Group(models.Model):
+class RankedItem(models.Model):
+    rating = models.PositiveSmallIntegerField(
+        "Приоритет", default=0, db_default=0, validators=[MaxValueValidator(100)],
+        help_text="От 0 до 100. Выше приоритет, затем больше просмотров. 0 — обычный показ.",
+    )
+
+    class Meta:
+        abstract = True
+
+
+class Group(RankedItem):
     """Product groups/categories."""
 
     parent = models.ForeignKey(
@@ -123,7 +134,7 @@ class SharedProductGallery(models.Model):
         return self.name
 
 
-class Product(models.Model):
+class Product(RankedItem):
     """Catalog products."""
 
     sku = models.CharField(max_length=255, unique=True)
@@ -173,6 +184,16 @@ class Product(models.Model):
         self.search_index = prepare_product_search_index(self)
         include_update_fields(kwargs, "slug", "search_index")
         super().save(*args, **kwargs)
+
+
+class ProductViews(models.Model):
+    product = models.OneToOneField(Product, on_delete=models.CASCADE, primary_key=True, related_name="stats")
+    count = models.PositiveBigIntegerField(default=0)
+
+
+class GroupViews(models.Model):
+    group = models.OneToOneField(Group, on_delete=models.CASCADE, primary_key=True, related_name="stats")
+    count = models.PositiveBigIntegerField(default=0)
 
 
 class ProductMedia(models.Model):

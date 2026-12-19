@@ -44,7 +44,7 @@ def build_product_breadcrumbs(product: Product) -> list[dict]:
 
     group_chain = []
     current_group = product.group
-    while current_group is not None:
+    while current_group is not None and current_group not in group_chain:
         group_chain.append(current_group)
         current_group = current_group.parent
     group_chain.reverse()
