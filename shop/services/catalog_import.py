@@ -14,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from shop.file_utils import infer_file_kind
+from shop.services.catalog_html import normalize_assortment, normalize_catalog_html
 from shop.model_utils import transliterate_slug
 from shop.models import (
     Brand,
@@ -538,6 +539,10 @@ def import_products_from_workbook(workbook_file):
             for field_name in PRODUCT_OPTIONAL_IMPORT_FIELDS:
                 if field_name in payload:
                     defaults[field_name] = clean_optional_text(payload.get(field_name))
+                    if field_name == "assortment_html":
+                        defaults[field_name] = normalize_assortment(defaults[field_name])
+                    elif field_name == "characteristics_html":
+                        defaults[field_name] = normalize_catalog_html(defaults[field_name])
             if "slug" in payload:
                 defaults["slug"] = clean_optional_text(payload.get("slug")) or ""
             if "media_urls" in payload:
