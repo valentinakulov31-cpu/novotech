@@ -29,6 +29,28 @@ For the December editorial pass only: back up PostgreSQL, run
 with `--apply`. Mismatched source text aborts the transaction. Existing
 editorial headings are kept. Do not schedule this one-time edit.
 
+## Product notifications to Yandex
+
+The recovery stack runs a single `indexnow_worker` independently of web and
+imports. It reads the same proof directory as Caddy (read-only). On first
+installation on an existing catalog, migrate the DB and run the following
+before starting the worker to avoid announcing every existing product:
+
+```sh
+docker compose -f compose.recovery.yml run --rm --no-deps indexnow_worker python manage.py process_indexnow --baseline
+docker compose -f compose.recovery.yml up -d --no-deps indexnow_worker
+docker compose -f compose.recovery.yml logs --tail=30 indexnow_worker
+```
+
+Do not repeat the baseline on upgrades. The worker checks committed product
+revisions every minute and reconciles full content every ten minutes. Only
+public self-canonical product URLs are sent, never customer data, hidden
+products or deletion notices. Repeated edits coalesce. A request leases its
+URLs for ten minutes. HTTP 200 confirms submission, not indexing. Pending key
+validation (202) and failures retry with backoff up to six hours. For a
+persistent 403, verify that the public proof matches the mounted file.
+Use `--once` to process one due batch manually (this is not a dry run).
+
 ## Reset imported overrides
 
 Preview (no writes):

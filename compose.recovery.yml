@@ -9,6 +9,19 @@ services:
   mail_worker:
     extends: {file: docker-compose.yml, service: mail_worker}
     image: novateh-backend:local
+  indexnow_worker:
+    image: novateh-backend:local
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      RUN_MIGRATIONS: "0"
+      RUN_COLLECTSTATIC: "0"
+    volumes:
+      - /var/lib/novateh/indexnow:/srv/indexnow:ro
+    command: ["python", "manage.py", "process_indexnow"]
+    depends_on: [web, ingress]
   frontend:
     image: novateh-ssr:local
     pull_policy: never
