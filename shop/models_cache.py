@@ -22,3 +22,12 @@ class IndexNowPage(models.Model):
     failures = models.PositiveIntegerField(default=0)
     last_status = models.PositiveSmallIntegerField(null=True)
     sent_at = models.DateTimeField(null=True)
+
+
+class YandexReport(models.Model):
+    """Last complete Webmaster snapshot per report, separate from the delivery queue."""
+
+    kind = models.CharField(max_length=24, primary_key=True)
+    pages = models.JSONField(default=dict)
+    source = models.CharField(max_length=32)
+    updated_at = models.DateTimeField(auto_now=True)

@@ -1,0 +1,18 @@
+{% load tz %}
+{% timezone "Asia/Krasnoyarsk" %}
+{% if d.accepted %}
+  <div><strong>Принято IndexNow</strong> · {{ d.accepted|date:"d.m.Y H:i" }}</div>
+{% endif %}
+{% if d.task %}
+  <div><strong{% if d.failed %} class="status-excluded"{% endif %}>{{ d.task }}</strong> · Вебмастер</div>
+  <div>Отправлена {{ d.added|date:"d.m.Y H:i" }}</div>
+{% endif %}
+{% if d.error %}
+  <div>{{ d.error }} · повтор {{ d.retry|date:"d.m.Y H:i" }}</div>
+{% elif d.initial and not d.task %}
+  <div>IndexNow · без подтверждения (202)</div>
+  <div>Запрос {{ d.initial|date:"d.m.Y H:i" }}</div>
+{% elif not d.task and not d.accepted %}
+  <div>Нет сведений об отправке</div>
+{% endif %}
+{% endtimezone %}

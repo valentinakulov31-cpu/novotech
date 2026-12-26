@@ -11,6 +11,7 @@ from shop.admin_forms import ProductExportForm, ProductImportForm
 from shop.admin_inlines import ProductCertificateInline, ProductGalleryItemInline, ProductMediaInline
 from shop.admin_mixins import MediaPreviewAdminMixin, TabbedFieldsetsAdminMixin
 from shop.admin_support import SEO_FIELD_NAMES
+from shop.admin_yandex import YandexAdminMixin
 from shop.model_utils import transliterate_slug
 from shop.models import Product
 from shop.services import catalog_export as catalog_export_service
@@ -18,7 +19,7 @@ from shop.services import catalog_import_jobs as catalog_import_jobs_service
 from shop.services import media_assets as media_assets_service
 
 
-class ProductAdminImportExportMixin(TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelAdmin):
+class ProductAdminImportExportMixin(YandexAdminMixin, TabbedFieldsetsAdminMixin, MediaPreviewAdminMixin, admin.ModelAdmin):
     change_list_template = "admin/shop/product/change_list.html"
     inlines = [ProductMediaInline, ProductGalleryItemInline, ProductCertificateInline]
     list_display = ("id", "name", "sku", "rating", "view_count", "brand", "group", "shared_gallery", "price", "available", "is_hidden", "media_preview")
@@ -26,7 +27,7 @@ class ProductAdminImportExportMixin(TabbedFieldsetsAdminMixin, MediaPreviewAdmin
     search_fields = ("name", "sku", "slug", "search_tsv", "seo_title", "seo_h1")
     autocomplete_fields = ("brand", "group", "shared_gallery")
     list_filter = ("available", "is_hidden", "brand", "group", "shared_gallery")
-    readonly_fields = ("media_preview",)
+    readonly_fields = ("media_preview", "yandex_status")
     fieldsets = (
         (
             "Основное",
@@ -56,7 +57,7 @@ class ProductAdminImportExportMixin(TabbedFieldsetsAdminMixin, MediaPreviewAdmin
             "SEO",
             {
                 "classes": ("tabbed-fieldset",),
-                "fields": SEO_FIELD_NAMES,
+                "fields": ("yandex_status", *SEO_FIELD_NAMES),
             },
         ),
     )

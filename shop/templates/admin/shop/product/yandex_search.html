@@ -1,0 +1,4 @@
+<strong class="status-{{ s.key }}">{{ s.label }}</strong>
+{% if s.reason %}<div>{{ s.reason }}</div>{% endif %}
+{% if s.target %}<div>Цель: {{ s.target }}</div>{% endif %}
+{% if s.date %}<div>Визит робота: {{ s.date|date:"d.m.Y" }}</div>{% endif %}

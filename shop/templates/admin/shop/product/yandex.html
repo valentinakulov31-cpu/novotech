@@ -1,0 +1,108 @@
+{% extends "admin/base_site.html" %}
+{% load tz %}
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .ya-report { max-width: 1280px; }
+  .ya-report .totals, .ya-report .filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0; align-items: end; }
+  .ya-report .totals div { flex: 1 1 115px; padding: 12px 16px; background: var(--darkened-bg); border-left: 3px solid var(--hairline-color); }
+  .ya-report .totals b { display: block; font-size: 24px; margin-top: 4px; }
+  .ya-report .filters label { display: grid; gap: 5px; }
+  .ya-report .filters input, .ya-report .filters select { height: 36px; box-sizing: border-box; max-width: 100%; }
+  .ya-report .filters label:first-child { flex: 1 1 210px; }
+  .ya-report .filters a { line-height: 36px; }
+  .ya-report details { margin: 14px 0; padding: 12px; border: 1px solid var(--hairline-color); }
+  .ya-report summary { cursor: pointer; color: var(--link-fg); font-weight: bold; }
+  .ya-report table { width: 100%; table-layout: fixed; }
+  .ya-report th, .ya-report td { vertical-align: top; overflow-wrap: anywhere; padding: 12px; line-height: 1.55; }
+  .ya-report th:first-child { width: 36%; }
+  .ya-report tbody tr:nth-child(even) { background: var(--darkened-bg); }
+  .ya-report .status-found { color: #15834a; }
+  .ya-report .status-excluded { color: var(--error-fg); }
+  .ya-report .status-unknown, .ya-report .meta { color: var(--body-quiet-color); }
+  .ya-report .pager { margin: 18px 0; display: flex; gap: 16px; }
+  @media (max-width: 760px) {
+    .ya-report .filters label { width: 100%; }
+    .ya-report thead { display: none; }
+    .ya-report table, .ya-report tbody, .ya-report tr, .ya-report td { display: block; width: auto; }
+    .ya-report tr { border: 1px solid var(--hairline-color); margin-bottom: 12px; }
+    .ya-report td::before { content: attr(data-title); font-size: 12px; display: block; color: var(--body-quiet-color); }
+  }
+</style>
+{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Главная</a> / <a href="{% url 'admin:shop_product_changelist' %}">Товары</a> / {{ title }}</div>
+{% endblock %}
+{% block content %}
+<div class="ya-report">
+  <p>Переобход и попадание в поиск проверяются отдельно. Заявка может быть обработана, а в поиске ещё оставаться старая версия карточки.</p>
+  {% timezone "Asia/Krasnoyarsk" %}
+  <div class="meta">Время по Красноярску. Последняя загрузка отчётов:
+    <a rel="noopener noreferrer" target="_blank" href="https://webmaster.yandex.ru/site/https:nvt24.ru:443/indexing/searchable/?samplesType=url">в поиске</a>:
+    {% if reports.search %}{{ reports.search.updated_at|date:"d.m.Y H:i" }} ({{ reports.search.source }}){% else %}нет данных{% endif %};
+    исключённые: {% if reports.excluded %}{{ reports.excluded.updated_at|date:"d.m.Y H:i" }} ({{ reports.excluded.source }}){% else %}нет данных{% endif %};
+    <a rel="noopener noreferrer" target="_blank" href="https://webmaster.yandex.ru/site/https:nvt24.ru:443/indexing/reindex/">заявки Вебмастера</a>:
+    {% if reports.recrawl %}{{ reports.recrawl.updated_at|date:"d.m.Y H:i" }} ({{ reports.recrawl.source }}){% else %}нет данных{% endif %}.
+  </div>
+  {% endtimezone %}
+  {% if request.user.is_superuser %}
+    <details {% if form.errors %}open{% endif %}>
+      <summary>Загрузить отчёты из Вебмастера</summary>
+      <p>В разделе «Страницы в поиске» скачайте CSV со вкладок «Все страницы» и «Исключённые страницы» без фильтров. Каждый файл заменяет только соответствующий отчёт. Повторных заявок не будет.</p>
+      <form method="post" enctype="multipart/form-data">{% csrf_token %}
+        {{ form.as_p }}
+        <input type="submit" value="Обновить отчёты">
+      </form>
+    </details>
+  {% endif %}
+  <div class="totals">
+    <div>Товаров<b>{{ totals.all }}</b></div>
+    <div>Есть отправка<b>{{ totals.sent }}</b></div>
+    <div>В поиске<b class="status-found">{{ totals.found }}</b></div>
+    <div>Исключены<b class="status-excluded">{{ totals.excluded }}</b></div>
+    <div>Нет данных о поиске<b>{{ totals.unknown }}</b></div>
+  </div>
+  <form method="get" class="filters">
+    <label>Название, артикул или URL<input type="search" name="q" value="{{ q }}" maxlength="255"></label>
+    <label>Видимость<select name="visibility">
+      <option value="public">На витрине</option>
+      <option value="hidden" {% if visibility == "hidden" %}selected{% endif %}>Скрытые</option>
+      <option value="all" {% if visibility == "all" %}selected{% endif %}>Все товары</option>
+    </select></label>
+    <label>Переобход<select name="delivery"><option value="">Все заявки</option>
+      {% for key, label in delivery_labels.items %}<option value="{{ key }}" {% if delivery == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Поиск Яндекса<select name="search"><option value="">Все статусы</option>
+      {% for key, label in search_labels.items %}<option value="{{ key }}" {% if search == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <input type="submit" value="Показать">
+    <a href="{% url 'admin:shop_product_yandex' %}">Сбросить</a>
+  </form>
+  <p>По фильтрам: {{ page.paginator.count }}. Счётчики учитывают видимость и строку поиска до фильтрации по статусам. «Нет данных» означает, что точный URL не найден в отчётах. Ответ 202 означает, что на момент отправки Яндекс проверял ключ.</p>
+  <table>
+    <thead><tr><th>Товар</th><th>Переобход</th><th>Поиск Яндекса</th></tr></thead>
+    <tbody>
+      {% for row in page %}
+        <tr>
+          <td data-title="Товар">
+            <a href="{% url 'admin:shop_product_change' row.product.pk %}"><strong>{{ row.product.name }}</strong></a>
+            <div class="meta">Арт. {{ row.product.sku }}{% if row.hidden %} · Скрыт{% endif %}{% if row.noindex %} · noindex{% endif %}</div>
+            <a target="_blank" rel="noopener noreferrer" href="{{ row.url }}">{{ row.url }}</a>
+          </td>
+          <td data-title="Переобход">{% include "admin/shop/product/yandex_delivery.html" with d=row.delivery %}</td>
+          <td data-title="Поиск Яндекса">{% include "admin/shop/product/yandex_search.html" with s=row.search %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3">Нет товаров с такими условиями. <a href="{% url 'admin:shop_product_yandex' %}">Показать витрину</a></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if page.has_other_pages %}
+    <nav class="pager">
+      {% if page.has_previous %}<a href="?{{ params }}&amp;page={{ page.previous_page_number }}">Назад</a>{% endif %}
+      Страница {{ page.number }} из {{ page.paginator.num_pages }}
+      {% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}">Далее</a>{% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

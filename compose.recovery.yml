@@ -22,6 +22,19 @@ services:
       - /var/lib/novateh/indexnow:/srv/indexnow:ro
     command: ["python", "manage.py", "process_indexnow"]
     depends_on: [web, ingress]
+  webmaster_worker:
+    image: novateh-backend:local
+    profiles: ["webmaster"]
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      RUN_MIGRATIONS: "0"
+      RUN_COLLECTSTATIC: "0"
+    volumes:
+      - /var/lib/novateh/webmaster:/run/webmaster:ro
+    command: ["python", "manage.py", "sync_webmaster", "--loop"]
   frontend:
     image: novateh-ssr:local
     pull_policy: never

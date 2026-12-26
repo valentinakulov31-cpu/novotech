@@ -51,6 +51,35 @@ validation (202) and failures retry with backoff up to six hours. For a
 persistent 403, verify that the public proof matches the mounted file.
 Use `--once` to process one due batch manually (this is not a dry run).
 
+## Product search report
+
+Open Products > Индексация Яндекса, or the SEO tab on a product. All times
+are Krasnoyarsk local time. Reports are read without external requests. The
+IndexNow delivery table is independent of Webmaster's recrawl queue and
+neither indicates that the URL is in search. Unknown means no exact URL in
+the current snapshots, not an exclusion. The search result can be older
+than a successful recrawl. Counters scope to visibility and text search.
+
+Superusers can upload full, unfiltered UTF-8 CSVs from Webmaster > Страницы
+в поиске > Все страницы / Исключённые страницы. One file replaces one
+snapshot; do not upload filtered exports. There is no request to recrawl.
+
+Optional automatic refresh requires owner's read-only Webmaster OAuth access.
+Place the raw token in a root-only file at /var/lib/novateh/webmaster/token
+outside the repository and outside the public IndexNow proof directory.
+Never put credentials into the exported CSV, admin form or web container.
+After migrating and tagging the new backend image, validate once and enable:
+
+```sh
+docker compose -f compose.recovery.yml --profile webmaster run --rm --no-deps webmaster_worker python manage.py sync_webmaster
+docker compose -f compose.recovery.yml --profile webmaster up -d --no-deps webmaster_worker
+docker compose -f compose.recovery.yml --profile webmaster logs --tail=20 webmaster_worker
+```
+
+The worker reads only /user, /search-urls/in-search/samples and /recrawl/queue
+every six hours. The excluded-URLs list remains a separately dated CSV.
+Failed syncs keep previous snapshots and retry hourly. Renew the token on 401.
+
 ## Reset imported overrides
 
 Preview (no writes):

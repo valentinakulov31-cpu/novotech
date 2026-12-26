@@ -1,0 +1,3 @@
+{% include "admin/shop/product/yandex_delivery.html" with d=row.delivery %}
+{% include "admin/shop/product/yandex_search.html" with s=row.search %}
+<a href="{% url 'admin:shop_product_yandex' %}?visibility=all&amp;product={{ row.product.pk }}">Отчёт и даты сверки</a>
