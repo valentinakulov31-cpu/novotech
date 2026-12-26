@@ -1,0 +1,19 @@
+name: Storefront availability
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['ops/check_indexing.py', '.github/workflows/indexing.yml']
+permissions:
+  contents: read
+jobs:
+  public-ssr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 ops/check_indexing.py

@@ -9,11 +9,14 @@ from xml.etree import ElementTree
 SITE = "https://nvt24.ru"
 
 
-def fetch(url):
+def fetch(url, *, xml=False):
     request = Request(url, headers={"User-Agent": "Novateh-Index-Monitor/1.0"})
     with urlopen(request, timeout=15) as result:
-        if result.status != 200 or result.geturl() != url or "noindex" in result.headers.get("X-Robots-Tag", "").lower():
+        if result.status != 200 or result.geturl() != url:
             raise ValueError(f"{url}: unexpected response {result.status} {result.geturl()}")
+        # Django marks the XML document itself noindex, not its listed pages.
+        if not xml and "noindex" in result.headers.get("X-Robots-Tag", "").lower():
+            raise ValueError(f"{url}: X-Robots-Tag noindex")
         return result.read().decode("utf-8")
 
 
@@ -47,13 +50,13 @@ def check(url):
 
 
 def sitemap():
-    root = ElementTree.fromstring(fetch(SITE + "/sitemap.xml"))
+    root = ElementTree.fromstring(fetch(SITE + "/sitemap.xml", xml=True))
     sections = {node.text for node in root.findall(".//{*}loc")}
     for section, prefix in (("groups", "group"), ("producers", "brand"), ("products", "product")):
         url = f"{SITE}/sitemap-{section}.xml"
         if url not in sections:
             raise ValueError(f"Missing section {section}")
-        entries = ElementTree.fromstring(fetch(url)).findall("{*}url")
+        entries = ElementTree.fromstring(fetch(url, xml=True)).findall("{*}url")
         urls = [node.findtext("{*}loc") for node in entries]
         if not urls or any(not value.startswith(f"{SITE}/{prefix}/") for value in urls):
             raise ValueError(f"Empty or invalid {section}")
