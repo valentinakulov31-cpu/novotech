@@ -1,0 +1,28 @@
+/* Preview only: switching modes never rewrites the editor's inline styles. */
+table:not([data-table-mode="manual"]) {
+    width: 100% !important;
+    height: auto !important;
+    border-collapse: collapse !important;
+    background: white !important;
+    color: #242424 !important;
+    font-size: 14px !important;
+}
+table:not([data-table-mode="manual"]) :is(col, tr, td, th) {
+    width: auto !important;
+    height: auto !important;
+    background: transparent !important;
+}
+table:not([data-table-mode="manual"]) :is(td, th) {
+    text-align: left !important;
+    vertical-align: middle !important;
+    border: 1px solid #dadada !important;
+    padding: 9px 12px !important;
+    line-height: 1.4 !important;
+    overflow-wrap: anywhere;
+}
+table:not([data-table-mode="manual"]) thead th {
+    background: #fff6bf !important;
+}
+table:not([data-table-mode="manual"]) tbody tr:nth-child(even) {
+    background: #fafafa !important;
+}

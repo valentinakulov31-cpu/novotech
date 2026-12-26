@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django_prose_editor.fields import ProseEditorFormField
 from django_prose_editor.widgets import AdminProseEditorWidget
@@ -100,6 +101,25 @@ class GroupAdminForm(SeoFieldsAdminFormMixin, AdminMediaFormMixin):
         fields = "__all__"
 
 
+def _product_table_editor():
+    config = settings.TINYMCE_DEFAULT_CONFIG
+    return TinyMCE(
+        attrs={"cols": 120, "rows": 22},
+        mce_attrs={
+            "height": 460,
+            "toolbar": "producttablemode | " + config["toolbar"],
+            "external_plugins": {
+                **config["external_plugins"],
+                "producttablemode": settings.STATIC_URL + "shop/js/product-table-mode.js",
+            },
+            "content_css": [settings.STATIC_URL + "shop/css/product-tables.css"],
+            "table_border_styles": [
+                item for item in config["table_border_styles"] if not item["value"].startswith("var(")
+            ],
+        },
+    )
+
+
 class ProductAdminForm(HtmlTableSanitizerMixin, SeoFieldsAdminFormMixin, AdminMediaFormMixin):
     media_field_name = "media"
     upload_folder_name = "products"
@@ -143,14 +163,13 @@ class ProductAdminForm(HtmlTableSanitizerMixin, SeoFieldsAdminFormMixin, AdminMe
             "Синонимы и поисковые подсказки через запятую. "
             "Например: огнезащита, огнезащитный материал, fireproof, теплоизоляция."
         )
-        self.fields["assortment_html"].widget = TinyMCE(
-            attrs={"cols": 120, "rows": 22},
-            mce_attrs={"height": 460},
-        )
-        self.fields["characteristics_html"].widget = TinyMCE(
-            attrs={"cols": 120, "rows": 22},
-            mce_attrs={"height": 460},
-        )
+        for field_name in self.html_field_names:
+            self.fields[field_name].widget = _product_table_editor()
+            self.fields[field_name].help_text = (
+                "По умолчанию таблицы оформлены в стиле сайта. Поставьте курсор в таблицу "
+                "и включите «Своё оформление», чтобы настроить её и сохранить стили при импорте. "
+                "Повторное нажатие вернёт стиль сайта."
+            )
 
 
 class ProductCharacteristicAdminForm(forms.ModelForm):

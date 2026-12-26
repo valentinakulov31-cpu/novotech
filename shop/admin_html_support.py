@@ -86,6 +86,8 @@ def _normalize_table_block(block: str) -> str:
 
 
 def _normalize_table_tag(table) -> bool:
+    if table.get("data-table-mode") == "manual":
+        return False
     styles = parse_style_declarations(table.get("style"))
     border_style = styles.get("border-style")
     is_catalog = border_style == "var(--catalog-table-border-style)"

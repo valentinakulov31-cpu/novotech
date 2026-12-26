@@ -15,6 +15,7 @@ from django.db import transaction
 
 from shop.file_utils import infer_file_kind
 from shop.services.catalog_html import normalize_assortment, normalize_catalog_html
+from shop.services.catalog_table_merge import TableConflict, preserve_editor_tables
 from shop.model_utils import transliterate_slug
 from shop.models import (
     Brand,
@@ -458,6 +459,33 @@ def sync_imported_titled_files(model, product, values, title_values, folder_name
     return created_count
 
 
+def _prepare_table_fields(defaults, sku, row_number, issues):
+    editors = {
+        "assortment_html": ("Ассортимент", normalize_assortment),
+        "characteristics_html": ("Характеристики", normalize_catalog_html),
+    }
+    fields = [name for name in editors if name in defaults]
+    if not fields:
+        return
+    saved = Product.objects.select_for_update().filter(sku=sku).values(*fields).first() or {}
+    for name in fields:
+        previous = saved.get(name)
+        if defaults[name] == previous:
+            continue
+        title, normalize = editors[name]
+        incoming = normalize(defaults[name])
+        try:
+            defaults[name] = preserve_editor_tables(previous, incoming)
+        except TableConflict as exc:
+            del defaults[name]
+            issues.append(build_import_issue(
+                "warning", row_number, sku,
+                f"Поле «{title}» не обновлено: {exc}. Сохранены прежние данные и оформление. "
+                "Проверьте таблицу в карточке товара перед повторным импортом.",
+                column=name, code="manual_table_conflict",
+            ))
+
+
 def import_products_from_workbook(workbook_file):
     try:
         from openpyxl import load_workbook
@@ -539,10 +567,7 @@ def import_products_from_workbook(workbook_file):
             for field_name in PRODUCT_OPTIONAL_IMPORT_FIELDS:
                 if field_name in payload:
                     defaults[field_name] = clean_optional_text(payload.get(field_name))
-                    if field_name == "assortment_html":
-                        defaults[field_name] = normalize_assortment(defaults[field_name])
-                    elif field_name == "characteristics_html":
-                        defaults[field_name] = normalize_catalog_html(defaults[field_name])
+            _prepare_table_fields(defaults, sku, row_number, issues)
             if "slug" in payload:
                 defaults["slug"] = clean_optional_text(payload.get("slug")) or ""
             if "media_urls" in payload:
