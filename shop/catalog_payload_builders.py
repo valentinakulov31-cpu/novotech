@@ -41,8 +41,18 @@ def build_group_with_products_payload(group, *, city=None):
         serialize_public_product_summary(product, city=city)
         for product in products
     ]
+    category = serialize_public_group_summary(group, city=city)
+    if not products_list:
+        category["seo"]["robots"] = "noindex,nofollow" if "nofollow" in category["seo"]["robots"].lower() else "noindex,follow"
+    elif not (group.seo_description or "").strip():
+        brands = sorted({p.brand.name for p in products if p.brand_id})
+        if brands:
+            category["seo"]["description"] = category["seo"]["og_description"] = (
+                f"{group.name}: {', '.join(brands[:5])}. "
+                "Сравните характеристики и подберите материалы в Новатех."
+            )[:200]
     return {
-        "category": serialize_public_group_summary(group, city=city),
+        "category": category,
         "children": [
             serialize_public_group_summary(child, city=city) for child in nodes if child.parent_id == group.pk
         ],

@@ -2,6 +2,7 @@ from collections import defaultdict
 
 from django.db import transaction
 from django.db.models import Exists, OuterRef
+from django.db.models.functions import Now
 
 from shop.catalog_cache import invalidate_catalog_cache
 from shop.models import Group, Product
@@ -52,6 +53,8 @@ def set_catalog_visibility(queryset, *, hidden):
     with transaction.atomic(using=queryset.db):
         changed = list(queryset.select_for_update().exclude(is_hidden=hidden).only("id", "name"))
         if changed:
-            queryset.model.objects.using(queryset.db).filter(pk__in=[obj.pk for obj in changed]).update(is_hidden=hidden)
+            queryset.model.objects.using(queryset.db).filter(pk__in=[obj.pk for obj in changed]).update(
+                is_hidden=hidden, content_updated_at=Now(),
+            )
             invalidate_catalog_cache(using=queryset.db)
         return changed

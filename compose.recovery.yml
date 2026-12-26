@@ -32,6 +32,7 @@ services:
       BRIDGE_IP: ${BRIDGE_IP:?docker bridge gateway required}
     volumes:
       - ./docker/caddy/Caddyfile.recovery:/etc/caddy/Caddyfile:ro
+      - /var/lib/novateh/indexnow:/srv/indexnow:ro
       - /var/www/django_shop/staticfiles:/srv/staticfiles:ro
       - /var/www/django_shop/media:/srv/media:ro
       - caddy_data:/data

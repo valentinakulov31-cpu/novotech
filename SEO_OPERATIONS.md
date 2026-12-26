@@ -7,6 +7,28 @@ preserved as product content and are not reused for marketing metadata.
 Keep SEO override columns empty when importing supplier data. Custom overrides
 are still supported for deliberately written, site-specific metadata.
 
+## Indexing checks
+
+The recovery stack serves the public IndexNow proof at the root of the
+canonical site. On a new host run `python3 ops/init_indexnow.py` once before
+starting ingress. Only proof files go in that directory. Verify the file's
+contents via HTTPS and notify Yandex only about changed public URLs.
+
+Run `python3 ops/check_indexing.py` from outside the host for an SSR,
+canonical and sitemap check, or pass one or more newline-separated URL
+lists to validate every candidate before submission. The scheduled Actions
+check is read-only. Check the workflow's failure notifications in GitHub.
+
+Migration 0041 initializes the catalogue timestamp on the SEO release.
+Normal saves and related media update it; page views do not. For bulk SQL
+edits explicitly update content_updated_at. Static pages have no trustworthy
+edit timestamp and intentionally omit lastmod.
+
+For the December editorial pass only: back up PostgreSQL, run
+`python manage.py apply_catalog_leads`, verify the preview, then repeat
+with `--apply`. Mismatched source text aborts the transaction. Existing
+editorial headings are kept. Do not schedule this one-time edit.
+
 ## Reset imported overrides
 
 Preview (no writes):

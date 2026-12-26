@@ -4,6 +4,7 @@ from itertools import chain
 from urllib.parse import urlparse
 
 from shop.models import City, Group, Product
+from shop.seo_specs import product_facts
 from shop.seo_common import (
     city_prepositional_phrase,
     dedupe_keywords,
@@ -43,6 +44,8 @@ def product_default_title(product: Product, city: City | None = None) -> str:
         bits.append(f"купить {city_phrase}")
     if product.brand and product.brand.name.casefold() not in product.name.casefold():
         bits.append(product.brand.name)
+    if product.group and not city_phrase and len(" | ".join(bits)) + len(product.group.name) <= 56:
+        bits.append(product.group.name)
     bits.append("Новатех")
     return truncate(" | ".join(dedupe_keywords(bits)), 255)
 
@@ -52,20 +55,27 @@ def group_default_title(group: Group, city: City | None = None) -> str:
     bits = [group.name]
     if city_phrase:
         bits.append(f"купить {city_phrase}")
-    bits.append("каталог")
+    elif group.parent:
+        bits.append(group.parent.name)
+    else:
+        bits.append("каталог")
     bits.append("Новатех")
     return truncate(" | ".join(dedupe_keywords(bits)), 255)
 
 
 def product_default_description(product: Product, city: City | None = None) -> str:
-    city_phrase = city_prepositional_phrase(city)
-    # Supplier descriptions stay in the card, not in our marketing metadata.
-    location = city_phrase or "в Красноярске"
-    return truncate(
-        f"{product.name} в каталоге Новатех. Характеристики и фотографии товара. "
-        f"Подбор материалов и консультация {location}.",
-        200,
-    )
+    location = city_prepositional_phrase(city) or "в Красноярске"
+    subject = render_template(product.seo_h1, product_context(product, city)) or product.name
+    if product.brand and product.brand.name.casefold() not in subject.casefold():
+        subject += f" ({product.brand.name})"
+    facts = product_facts((product.characteristics_html or "")[:6000], (product.assortment_html or "")[:2000])
+    if facts:
+        detail = ". ".join(facts)
+    elif product.group:
+        detail = f"Раздел «{product.group.name}». Характеристики и варианты исполнения"
+    else:
+        detail = "Характеристики и подбор аналогов"
+    return truncate(f"{subject}. {detail}. Подбор {location} в Новатех.", 200)
 
 
 def group_default_description(group: Group, city: City | None = None) -> str:

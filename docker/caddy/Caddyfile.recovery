@@ -34,6 +34,11 @@
 }
 
 nvt24.ru {
+	@indexnow path_regexp ^/[0-9a-f]{32}\.txt$
+	handle @indexnow {
+		root * /srv/indexnow
+		file_server
+	}
 	import site_routes
 }
 

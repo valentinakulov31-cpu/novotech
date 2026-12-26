@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.validators import MaxValueValidator
 from django.db import models
+from django.db.models.functions import Now
 from django.utils import timezone
 
 from shop.catalog_querysets import BrandQuerySet, ProductQuerySet
@@ -17,7 +18,19 @@ from shop.model_utils import (
 )
 
 
-class Brand(models.Model):
+class SitemapItem(models.Model):
+    # Keep old workers compatible while deploying the additive migration.
+    content_updated_at = models.DateTimeField(auto_now=True, db_default=Now())
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        include_update_fields(kwargs, "content_updated_at")
+        super().save(*args, **kwargs)
+
+
+class Brand(SitemapItem):
     """Product brands."""
 
     name = models.CharField(max_length=255)
@@ -69,7 +82,7 @@ class City(models.Model):
         super().save(*args, **kwargs)
 
 
-class RankedItem(models.Model):
+class RankedItem(SitemapItem):
     rating = models.PositiveSmallIntegerField(
         "Приоритет", default=0, db_default=0, validators=[MaxValueValidator(100)],
         help_text="От 0 до 100. Выше приоритет, затем больше просмотров. 0 — обычный показ.",
