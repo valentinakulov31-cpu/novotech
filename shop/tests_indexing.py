@@ -12,6 +12,7 @@ from django.utils import timezone
 from shop.catalog_payload_builders import build_group_with_products_payload
 from shop.models import Brand, Group, Product, ProductMedia
 from shop.seo import build_product_seo
+from shop.seo_specs import product_facts
 from shop.services.catalog_ranking import increment_views
 from shop.sitemaps import GroupPagesSitemap, ProducerPagesSitemap, ProductPagesSitemap
 
@@ -33,6 +34,11 @@ class IndexingTests(TestCase):
         self.assertNotIn("spam", description)
         self.product.seo_description = "Наше описание {name}"
         self.assertEqual(build_product_seo(self.product)["description"], "Наше описание Модель 75")
+
+    def test_missing_values_and_footnotes_are_not_advertised(self):
+        markup = ("<table><tr><td>Толщина</td><td>—</td></tr>"
+                  "<tr><td>Номинальная плотность, кг/м³</td><td>95/110*</td></tr></table>")
+        self.assertEqual(product_facts(markup, ""), ())
 
     def test_robots_follow_visibility_including_children(self):
         parent = Group.objects.create(name="Parent", slug="parent")

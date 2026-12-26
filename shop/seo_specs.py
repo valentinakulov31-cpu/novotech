@@ -59,9 +59,11 @@ def product_facts(specs, assortment):
         unit = unit.strip()
         if not label or not value or len(value) > 46 or (unit and unit not in UNITS):
             continue
-        if re.search(r"[@<>]|https?:|www\.|\d{7}|\+7\b", value, re.I):
+        if not any(char.isalnum() for char in value) or value.casefold() in {"нет данных", "н/д", "n/a"}:
             continue
-        if unit and re.fullmatch(r"[\d ,.]+", value):
+        if re.search(r"[@<>*]|https?:|www\.|\d{7}|\+7\b", value, re.I):
+            continue
+        if unit and re.fullmatch(r"[\d ,./–-]+", value):
             value += " " + unit
         facts.setdefault(label, f"{label}: {value}")
     return tuple(sorted(facts.values(), key=lambda s: not s.startswith("Номинальная плотность:")))[:2]

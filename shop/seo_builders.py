@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from itertools import chain
+import re
 from urllib.parse import urlparse
 
 from shop.models import City, Group, Product
@@ -69,13 +70,19 @@ def product_default_description(product: Product, city: City | None = None) -> s
     if product.brand and product.brand.name.casefold() not in subject.casefold():
         subject += f" ({product.brand.name})"
     facts = product_facts((product.characteristics_html or "")[:6000], (product.assortment_html or "")[:2000])
+    # A description may refer to a particular colour variant, unlike the series table.
+    variant = re.search(r"\b(white|black|grey|gray|red|silver|blue)\b", product.description or "", re.I)
+    if variant:
+        facts = tuple(fact for fact in facts if not fact.startswith("Цвет:"))
+    if "толщина" in subject.casefold():
+        facts = tuple(fact for fact in facts if not fact.startswith("Толщина:"))
     if facts:
         detail = ". ".join(facts)
     elif product.group:
         detail = f"Раздел «{product.group.name}». Характеристики и варианты исполнения"
     else:
         detail = "Характеристики и подбор аналогов"
-    return truncate(f"{subject}. {detail}. Подбор {location} в Новатех.", 200)
+    return truncate(f"{subject}. {detail}. Новатех: подбор и консультация {location}.", 200)
 
 
 def group_default_description(group: Group, city: City | None = None) -> str:
