@@ -7,7 +7,7 @@ from shop.services.yandex_reports import EXCLUDED, INITIAL, REASONS, RECRAWL, SE
 
 SEARCH_LABELS = {"found": "В поиске", "excluded": "Исключён", "unknown": "Нет данных"}
 DELIVERY_LABELS = {
-    "sent": "Есть отправка",
+    "sent": "Заявка Вебмастера или приём IndexNow",
     "accepted": "Принято IndexNow",
     "processed": "Заявка обработана",
     "pending": "В очереди Вебмастера",
@@ -17,13 +17,13 @@ DELIVERY_LABELS = {
 }
 
 
-def _search_status(path, pages):
+def _search_status(path, pages, reports):
     found = pages.get(SEARCH, {}).get(path)
     excluded = pages.get(EXCLUDED, {}).get(path)
     if found is None and excluded is None:
         return {"key": "unknown", "label": SEARCH_LABELS["unknown"]}
-    # A later exclusion can supersede an older, separately uploaded search export.
-    removed = excluded is not None and (found is None or (excluded["date"] or "") > (found["date"] or ""))
+    # lastAccess is crawl time, not the age of a separately imported report.
+    removed = excluded is not None and (found is None or reports[EXCLUDED].updated_at > reports[SEARCH].updated_at)
     key, entry = ("excluded", excluded) if removed else ("found", found)
     result = {"key": key, "label": SEARCH_LABELS[key],
               "date": date.fromisoformat(entry["date"]) if entry["date"] else None}
@@ -58,9 +58,9 @@ def _delivery(path, pages, record):
         result["initial"] = datetime.fromisoformat(initial["added"])
         if not task:
             flags.add("unconfirmed")
-    if task or result.get("accepted") or initial or (record and record.last_status == 202):
+    if task or result.get("accepted"):
         flags.add("sent")
-    if "sent" not in flags:
+    if not flags:
         flags.add("none")
     result["flags"] = flags
     return result
@@ -78,7 +78,7 @@ def report_rows(products):
             "product": product, "url": f"https://{SITE}{path}",
             "hidden": product["is_hidden"] or product["brand__is_hidden"],
             "noindex": "noindex" in (product["seo_robots"] or "").lower(),
-            "search": _search_status(path, pages),
+            "search": _search_status(path, pages, reports),
             "delivery": _delivery(path, pages, records.get(path)),
         })
     return rows, reports

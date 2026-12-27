@@ -1,7 +1,6 @@
 """
 Attributes/Characteristics views
 """
-from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
@@ -11,7 +10,7 @@ from django.shortcuts import get_object_or_404
 
 from shop.models import Characteristic, Product
 from shop.serializers import CharacteristicSerializer, ProductCharacteristicCreateSerializer, ProductCharacteristicSerializer
-from shop.permissions import IsAdmin
+from shop.permissions import CatalogWritePermission
 from shop.product_attribute_helpers import create_product_attribute_value, serialize_product_attributes
 from shop.view_transport_helpers import validate_request_data
 
@@ -27,7 +26,7 @@ class CharacteristicListView(ListAPIView):
     """List characteristics for a specific group"""
     serializer_class = CharacteristicSerializer
     permission_classes = [AllowAny]
-    
+
     def get_queryset(self):
         group_id = self.kwargs['group_id']
         return Characteristic.objects.filter(group_id=group_id)
@@ -36,8 +35,9 @@ class CharacteristicListView(ListAPIView):
 @extend_schema(tags=['attributes'])
 class ProductAttributesView(APIView):
     """Get attributes for a product"""
-    permission_classes = [AllowAny]
-    
+    permission_classes = [CatalogWritePermission]
+    write_permission = "shop.change_product"
+
     @extend_schema(
         responses={200: ProductCharacteristicSerializer(many=True)}
     )
@@ -45,12 +45,6 @@ class ProductAttributesView(APIView):
         get_object_or_404(Product.objects.visible().only('pk'), pk=product_id)
         return Response(serialize_product_attributes(product_id))
 
-
-@extend_schema(tags=['attributes'])
-class ProductAttributeCreateView(APIView):
-    """Create/update product attribute"""
-    permission_classes = [IsAdmin]
-    
     @extend_schema(
         request=ProductCharacteristicCreateSerializer,
         responses={200: {'type': 'object'}}
@@ -64,7 +58,7 @@ class ProductAttributeCreateView(APIView):
             attribute_id=payload["attribute_id"],
             value=payload.get("value_text"),
         )
-        
+
         return Response({
             'id': pc.id,
             'product_id': pc.product_id,

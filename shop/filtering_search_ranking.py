@@ -1,4 +1,5 @@
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 from django.db.models import Case, FloatField, IntegerField, Q, Value, When
 from django.db.models.functions import Cast
@@ -125,6 +126,7 @@ def _search_text_from_values(values):
     return " ".join(parts)
 
 
+@lru_cache(maxsize=1024)
 def _tokenize_search_words(value):
     words = []
     seen = set()
@@ -134,7 +136,7 @@ def _tokenize_search_words(value):
             continue
         seen.add(word)
         words.append(word)
-    return words
+    return tuple(words)
 
 
 def _word_matches_variant(word, variant):
@@ -152,16 +154,11 @@ def _word_matches_variant(word, variant):
     return False
 
 
-def _fuzzy_group_score(candidate_words, variants):
+def _fuzzy_group_score(candidate_words, variants, matches):
     best_score = 0.0
-    for variant in variants:
-        if _is_ignorable_variant(variant):
-            continue
-        normalized_variant = normalize_search_token(variant)
-        if not normalized_variant:
-            continue
+    for normalized_variant in variants:
         for word in candidate_words:
-            if not _word_matches_variant(word, normalized_variant):
+            if not matches(word, normalized_variant):
                 continue
             score = 1.0 if word == normalized_variant else SequenceMatcher(None, word, normalized_variant).ratio()
             if score > best_score:
@@ -170,16 +167,22 @@ def _fuzzy_group_score(candidate_words, variants):
 
 
 def _python_fuzzy_match_queryset(queryset, token_groups, fuzzy_fields, require_all_tokens):
+    # Normalize variants once per query and compare shared vocabulary once per request.
+    groups = [
+        tuple({normalize_search_token(v) for v in group if not _is_ignorable_variant(v)} - {""})
+        for group in token_groups
+    ]
+    matches_word = lru_cache(maxsize=16384)(_word_matches_variant)
     matches = []
-    for row in queryset.values("id", *fuzzy_fields):
+    for row in queryset.order_by().values("id", *fuzzy_fields):
         candidate_text = _search_text_from_values(row.get(field_name) for field_name in fuzzy_fields)
         candidate_words = _tokenize_search_words(candidate_text)
         if not candidate_words:
             continue
 
         group_scores = []
-        for variants in token_groups:
-            score = _fuzzy_group_score(candidate_words, variants)
+        for variants in groups:
+            score = _fuzzy_group_score(candidate_words, variants, matches_word)
             if score <= 0:
                 if require_all_tokens:
                     group_scores = []

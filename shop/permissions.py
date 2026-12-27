@@ -23,3 +23,10 @@ class IsAdmin(permissions.BasePermission):
 class IsAdminOrReadOnly(IsAdmin):
     def has_permission(self, request, view):
         return request.method in permissions.SAFE_METHODS or super().has_permission(request, view)
+
+
+class CatalogWritePermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return request.user.is_staff and request.user.has_perm(view.write_permission)

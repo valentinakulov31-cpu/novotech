@@ -12,7 +12,7 @@ class StaticPagesSitemap(Sitemap):
     priority = 0.7
 
     def items(self):
-        return (
+        pages = (
             {"location": "/", "priority": 1.0, "changefreq": "daily"},
             {"location": "/catalog", "priority": 0.9, "changefreq": "daily"},
             {"location": "/about", "priority": 0.6, "changefreq": "monthly"},
@@ -21,6 +21,9 @@ class StaticPagesSitemap(Sitemap):
             {"location": "/personal-data", "priority": 0.3, "changefreq": "yearly"},
             {"location": "/privacy-policy", "priority": 0.3, "changefreq": "yearly"},
         )
+        if News.objects.filter(status=PUBLISH_STATUS_PUBLISHED).exists():
+            return pages
+        return tuple(page for page in pages if page["location"] != "/news")
 
     def location(self, item):
         return item["location"]

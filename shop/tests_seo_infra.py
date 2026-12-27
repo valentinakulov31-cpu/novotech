@@ -39,7 +39,7 @@ class SeoInfraTests(TestCase):
         self.assertIn("User-agent: *", body)
         self.assertIn("Disallow: /v1/", body)
         self.assertIn("Disallow: /tinymce/", body)
-        self.assertIn("Disallow: /secret-admin/", body)
+        self.assertNotIn("secret-admin", body)
         self.assertIn("Sitemap: http://testserver/sitemap.xml", body)
 
     def test_sitemap_index_exposes_named_sections(self):

@@ -7,26 +7,27 @@ from time import monotonic
 
 from shop.seo import build_product_seo
 from shop.sitemaps import ProductPagesSitemap
+from shop.services.public_assets import available, public_images
 
 
 log = logging.getLogger(__name__)
 
 
 def _gallery(items):
-    return [(item.url, item.title, item.file_kind) for item in items.all()]
+    return [(item.url, item.title, item.file_kind) for item in available(items.all())]
 
 
 def _fingerprint(product, seo):
     payload = {
         "product": [product.sku, product.name, str(product.price), product.currency, product.available,
-                    product.description, product.characteristics_html, product.assortment_html, product.media],
+                    product.description, product.characteristics_html, product.assortment_html, public_images(product.media)],
         "seo": seo,
         "brand": [product.brand.slug, product.brand.name] if product.brand else None,
         "group": [product.group.slug, product.group.name] if product.group else None,
-        "media": [(m.url, m.alt_text, m.is_primary, m.variants) for m in product.media_files.all()],
+        "media": [(m.url, m.alt_text, m.is_primary, m.variants) for m in available(product.media_files.all())],
         "gallery": _gallery(product.gallery_items),
         "shared": _gallery(product.shared_gallery.items) if product.shared_gallery else [],
-        "certificates": [(c.url, c.title) for c in product.certificates.all()],
+        "certificates": [(c.url, c.title) for c in available(product.certificates.all())],
         "attributes": sorted((a.characteristic.name, a.characteristic.unit or "", a.value or "")
                              for a in product.characteristics.all()),
     }

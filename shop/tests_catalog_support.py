@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from pathlib import Path
 from decimal import Decimal
 
 from django.test import TestCase, override_settings
@@ -20,6 +21,8 @@ from shop.models import (
 class CatalogApiFixtureBase(TestCase):
     def setUp(self):
         self.media_root = tempfile.mkdtemp()
+        for name in ("a.jpg", "b.jpg", "gallery.jpg", "video.mp4", "certificate.pdf"):
+            (Path(self.media_root) / name).write_bytes(b"fixture")
         self.override = override_settings(MEDIA_ROOT=self.media_root)
         self.override.enable()
         self.client = APIClient()

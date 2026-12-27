@@ -4,7 +4,7 @@ Product views
 import hashlib
 
 from django.core.cache import cache
-from rest_framework.generics import ListAPIView, CreateAPIView, RetrieveAPIView, UpdateAPIView
+from rest_framework.generics import ListAPIView
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -26,7 +26,7 @@ from shop.serializers import (
     ProductSerializer,
     ProductCreateSerializer,
 )
-from shop.permissions import IsAdmin, IsAdminOrReadOnly
+from shop.permissions import CatalogWritePermission, IsAdminOrReadOnly
 from shop.view_transport_helpers import (
     create_instance_from_request,
     resolve_city_slug,
@@ -44,7 +44,7 @@ def build_popular_products_cache_key(query_params):
         for key, values in query_params.lists()
     )
     cache_seed = repr(normalized_params).encode("utf-8")
-    return f"products:popular:v2:{catalog_cache_version()}:{hashlib.sha256(cache_seed).hexdigest()}"
+    return f"products:list:v3:{catalog_cache_version()}:{hashlib.sha256(cache_seed).hexdigest()}"
 
 
 @extend_schema(tags=['products'])
@@ -67,10 +67,11 @@ def build_popular_products_cache_key(query_params):
 class ProductListView(ListAPIView):
     """List products with optional filters"""
     serializer_class = ProductSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [CatalogWritePermission]
+    write_permission = "shop.add_product"
 
     def list(self, request, *args, **kwargs):
-        if parse_bool(request.query_params.get('popular')) is True:
+        if not request.query_params or parse_bool(request.query_params.get('popular')) is True:
             cache_key = build_popular_products_cache_key(request.query_params)
             cached_data = cache.get(cache_key)
             if cached_data is not None:
@@ -78,16 +79,16 @@ class ProductListView(ListAPIView):
 
             queryset = self.filter_queryset(self.get_queryset())
             serializer = self.get_serializer(queryset, many=True)
-            data = serializer.data
+            data = list(serializer.data)
             cache.set(cache_key, data, POPULAR_PRODUCTS_CACHE_TTL)
             return Response(data)
 
         return super().list(request, *args, **kwargs)
-    
+
     def get_queryset(self):
         payload = build_filter_payload_from_query_params(self.request.query_params)
         queryset = apply_catalog_filters(
-            Product.objects.filter(is_hidden=False).select_related('group', 'brand', 'shared_gallery').prefetch_related(
+            Product.objects.visible().select_related('group', 'brand', 'shared_gallery').prefetch_related(
                 'media_files',
                 'gallery_items',
                 'certificates',
@@ -98,6 +99,14 @@ class ProductListView(ListAPIView):
         if parse_bool(self.request.query_params.get('popular')) is True:
             return ranked(queryset)[:4]
         return queryset
+
+    @extend_schema(
+        request=ProductCreateSerializer,
+        responses={200: ProductSerializer}
+    )
+    def post(self, request):
+        product = create_instance_from_request(ProductCreateSerializer, request)
+        return Response(ProductSerializer(product).data)
 
 
 @extend_schema(
@@ -129,27 +138,11 @@ class ProductFilterView(APIView):
             'applied_filters': payload,
         })
 
-
-@extend_schema(tags=['products'])
-class ProductCreateView(CreateAPIView):
-    """Create a new product"""
-    serializer_class = ProductCreateSerializer
-    permission_classes = [IsAdmin]
-    
-    @extend_schema(
-        request=ProductCreateSerializer,
-        responses={200: ProductSerializer}
-    )
-    def post(self, request):
-        product = create_instance_from_request(ProductCreateSerializer, request)
-        return Response(ProductSerializer(product).data)
-
-
 @extend_schema(tags=['products'])
 class ProductDetailView(APIView):
     """Get product details with media and attributes"""
     permission_classes = [IsAdminOrReadOnly]
-    
+
     @extend_schema(
         responses={200: {
             'type': 'object',
@@ -178,20 +171,4 @@ class ProductDetailView(APIView):
         product = get_product_by_identifier(product_identifier)
         update_instance_from_request(product, ProductCreateSerializer, request)
 
-        return Response(ProductSerializer(product).data)
-
-
-@extend_schema(tags=['products'])
-class ProductUpdateView(UpdateAPIView):
-    """Update a product"""
-    serializer_class = ProductCreateSerializer
-    permission_classes = [IsAdmin]
-    
-    @extend_schema(
-        request=ProductCreateSerializer,
-        responses={200: ProductSerializer}
-    )
-    def put(self, request, product_identifier):
-        product = get_product_by_identifier(product_identifier, include_hidden=True)
-        update_instance_from_request(product, ProductCreateSerializer, request)
         return Response(ProductSerializer(product).data)

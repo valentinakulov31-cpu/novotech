@@ -17,7 +17,7 @@ def invalidate_catalog_cache(*, using="default"):
 
 
 def catalog_changed(sender, *, instance, using, raw=False, created=False, **kwargs):
-    if not raw and (not created or getattr(instance, "rating", 0)):
+    if not raw:
         invalidate_catalog_cache(using=using)
 
 

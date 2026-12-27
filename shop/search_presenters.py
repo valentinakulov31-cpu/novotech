@@ -1,4 +1,5 @@
 from shop.models import Brand, Characteristic, Group, Product
+from shop.services.public_assets import public_images, public_url
 from shop.seo import build_group_seo, build_product_seo
 
 
@@ -7,7 +8,7 @@ def serialize_brand(brand: Brand) -> dict:
         "id": brand.id,
         "name": brand.name,
         "slug": brand.slug,
-        "media": brand.media,
+        "media": public_url(brand.media),
         "url": f"/brands/{brand.slug}",
     }
 
@@ -19,7 +20,7 @@ def serialize_group(group: Group, city=None) -> dict:
         "name": group.name,
         "slug": group.slug,
         "description": group.description,
-        "media": group.media,
+        "media": public_url(group.media),
         "seo": build_group_seo(group, city=city),
         "url": f"/groups/{group.slug}",
     }
@@ -36,7 +37,7 @@ def serialize_product(product: Product, city=None) -> dict:
         "description": product.description,
         "group_id": product.group_id,
         "brand_id": product.brand_id,
-        "media": product.media,
+        "media": public_images(product.media),
         "available": product.available,
         "seo": build_product_seo(product, city=city),
         "group": serialize_group(product.group, city=city) if product.group else None,

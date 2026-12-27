@@ -2,15 +2,13 @@
 News views
 """
 from django.http import Http404
-from rest_framework import status
-from rest_framework.generics import ListAPIView, CreateAPIView
+from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
 
 from shop.models import News, PUBLISH_STATUS_PUBLISHED
 from shop.serializers import NewsSerializer, NewsCreateSerializer
-from shop.permissions import IsAdmin
+from shop.permissions import CatalogWritePermission
 from shop.view_transport_helpers import create_instance_from_request
 
 
@@ -27,8 +25,9 @@ from shop.view_transport_helpers import create_instance_from_request
 class NewsListView(ListAPIView):
     """List news with optional published filter"""
     serializer_class = NewsSerializer
-    permission_classes = [AllowAny]
-    
+    permission_classes = [CatalogWritePermission]
+    write_permission = "shop.add_news"
+
     def get_queryset(self):
         queryset = News.objects.prefetch_related('attachments')
         only_published = self.request.query_params.get('only_published', 'true')
@@ -39,13 +38,6 @@ class NewsListView(ListAPIView):
         queryset = queryset.filter(status=PUBLISH_STATUS_PUBLISHED)
         return queryset
 
-
-@extend_schema(tags=['news'])
-class NewsCreateView(CreateAPIView):
-    """Create news"""
-    serializer_class = NewsCreateSerializer
-    permission_classes = [IsAdmin]
-    
     @extend_schema(
         request=NewsCreateSerializer,
         responses={200: NewsSerializer}

@@ -81,6 +81,7 @@ class YandexAdminTests(TestCase):
         store_reports({RECRAWL: {"/product/mat": {"added": added, "state": "DONE"}},
                        INITIAL: {"/product/pipe": {"added": added}}}, "CSV")
         response = self.client.get(self.path, {"delivery": "processed"})
+        self.assertEqual(response.context["totals"]["sent"], 1)
         self.assertContains(response, "Заявка обработана")
         self.assertEqual(response.context["totals"]["unknown"], 2)
         self.assertEqual(response.context["page"].paginator.count, 1)
@@ -89,6 +90,18 @@ class YandexAdminTests(TestCase):
         record.failures = 1
         record.save()
         self.assertContains(self.client.get(self.path, {"delivery": "errors"}), "Ошибка HTTP 429")
+
+    def test_late_pending_copy_cannot_replace_a_completed_task(self):
+        task = {"added": timezone.now().isoformat(), "state": "DONE"}
+        store_reports({RECRAWL: {"/product/pipe": task}}, "API")
+        store_reports({RECRAWL: {"/product/pipe": dict(task, state="IN_PROGRESS")}}, "CSV")
+        self.assertEqual(YandexReport.objects.get(pk=RECRAWL).pages["/product/pipe"], task)
+
+    def test_latest_observation_wins_over_last_visit(self):
+        store_reports({EXCLUDED: {"/product/pipe": {"date": "2026-12-20", "reason": "OTHER", "target": ""}}}, "CSV")
+        store_reports({SEARCH: {"/product/pipe": {"date": "2026-12-15"}}}, "API")
+        rows, _ = report_rows(Product.objects.filter(pk=self.pipe.pk))
+        self.assertEqual(rows[0]["search"]["key"], "found")
 
     def test_hidden_and_hidden_brand_are_not_in_public_totals(self):
         self.pipe.is_hidden = True

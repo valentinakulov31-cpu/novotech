@@ -89,7 +89,9 @@ def store_reports(reports, source):
             previous = YandexReport.objects.select_for_update().filter(pk=kind).first()
             merged = previous.pages if previous else {}
             for path, task in pages.items():
-                if path not in merged or task["added"] >= merged[path]["added"]:
+                old = merged.get(path)
+                if (not old or task["added"] > old["added"] or
+                        (task["added"] == old["added"] and old["state"] not in ("DONE", "FAILED"))):
                     merged[path] = task
             pages = merged
         YandexReport.objects.update_or_create(pk=kind, defaults={"pages": pages, "source": source})

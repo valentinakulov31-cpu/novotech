@@ -14,9 +14,15 @@ from shop.models import (
 )
 from shop.seo import build_group_seo, build_product_seo
 from shop.serializers_catalog_shared import SeoContextSerializerMixin
+from shop.services.public_assets import available, public_images, public_url
 
 
 class BrandSerializer(serializers.ModelSerializer):
+    media = serializers.SerializerMethodField()
+
+    def get_media(self, obj):
+        return public_url(obj.media)
+
     class Meta:
         model = Brand
         fields = ["id", "name", "slug", "search_synonyms", "media"]
@@ -29,6 +35,11 @@ class CitySerializer(serializers.ModelSerializer):
 
 
 class GroupSerializer(SeoContextSerializerMixin, serializers.ModelSerializer):
+    media = serializers.SerializerMethodField()
+
+    def get_media(self, obj):
+        return public_url(obj.media)
+
     parent_id = serializers.IntegerField(allow_null=True, read_only=True)
     seo = serializers.SerializerMethodField()
 
@@ -65,6 +76,11 @@ class ProductCertificateSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(SeoContextSerializerMixin, serializers.ModelSerializer):
+    media = serializers.SerializerMethodField()
+
+    def get_media(self, obj):
+        return public_images(obj.media)
+
     group_id = serializers.IntegerField(source="group.id", allow_null=True, read_only=True)
     brand_id = serializers.IntegerField(source="brand.id", allow_null=True, read_only=True)
     gallery = serializers.SerializerMethodField()
@@ -96,17 +112,17 @@ class ProductSerializer(SeoContextSerializerMixin, serializers.ModelSerializer):
         ]
 
     def get_media_list(self, obj):
-        return ProductMediaSerializer(obj.media_files.all(), many=True).data
+        return ProductMediaSerializer(available(obj.media_files.all()), many=True).data
 
     def get_gallery(self, obj):
-        product_items = ProductGalleryItemSerializer(obj.gallery_items.all(), many=True).data
+        product_items = ProductGalleryItemSerializer(available(obj.gallery_items.all()), many=True).data
         shared_items = []
         if obj.shared_gallery_id:
-            shared_items = SharedProductGalleryItemSerializer(obj.shared_gallery.items.all(), many=True).data
+            shared_items = SharedProductGalleryItemSerializer(available(obj.shared_gallery.items.all()), many=True).data
         return [*product_items, *shared_items]
 
     def get_certificates_list(self, obj):
-        return ProductCertificateSerializer(obj.certificates.all(), many=True).data
+        return ProductCertificateSerializer(available(obj.certificates.all()), many=True).data
 
     def get_seo(self, obj):
         return build_product_seo(obj, city=self._resolved_city())

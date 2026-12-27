@@ -18,7 +18,7 @@ class BrandCreateSerializer(serializers.Serializer):
 
 
 class GroupCreateSerializer(serializers.Serializer):
-    parent_id = serializers.IntegerField(required=False, allow_null=True)
+    parent_id = serializers.PrimaryKeyRelatedField(queryset=Group.objects.all(), source="parent", required=False, allow_null=True)
     name = serializers.CharField()
     slug = serializers.CharField()
     search_synonyms = serializers.ListField(child=serializers.CharField(), required=False)
@@ -32,23 +32,23 @@ class GroupCreateSerializer(serializers.Serializer):
     seo_robots = serializers.CharField(required=False, allow_null=True, allow_blank=True)
 
     def create(self, validated_data):
-        return create_model_instance(Group, validated_data, relation_id_fields=("parent_id",))
+        return create_model_instance(Group, validated_data)
 
     def update(self, instance, validated_data):
-        return update_model_instance(instance, validated_data, relation_id_fields=("parent_id",))
+        return update_model_instance(instance, validated_data)
 
 
 class ProductCreateSerializer(serializers.Serializer):
     sku = serializers.CharField()
     slug = serializers.CharField(required=False, allow_blank=True)
     name = serializers.CharField()
-    price = serializers.DecimalField(max_digits=12, decimal_places=2)
+    price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)
     currency = serializers.CharField()
     description = serializers.CharField(required=False, allow_null=True)
     assortment_html = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     characteristics_html = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-    group_id = serializers.IntegerField(required=False, allow_null=True)
-    brand_id = serializers.IntegerField(required=False, allow_null=True)
+    group_id = serializers.PrimaryKeyRelatedField(queryset=Group.objects.all(), source="group", required=False, allow_null=True)
+    brand_id = serializers.PrimaryKeyRelatedField(queryset=Brand.objects.all(), source="brand", required=False, allow_null=True)
     media = serializers.JSONField(required=False, allow_null=True)
     available = serializers.BooleanField(default=True)
     is_hidden = serializers.BooleanField(default=False)
@@ -60,7 +60,7 @@ class ProductCreateSerializer(serializers.Serializer):
     seo_robots = serializers.CharField(required=False, allow_null=True, allow_blank=True)
 
     def create(self, validated_data):
-        return create_model_instance(Product, validated_data, relation_id_fields=("group_id", "brand_id"))
+        return create_model_instance(Product, validated_data)
 
     def update(self, instance, validated_data):
-        return update_model_instance(instance, validated_data, relation_id_fields=("group_id", "brand_id"))
+        return update_model_instance(instance, validated_data)

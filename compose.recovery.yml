@@ -20,6 +20,7 @@ services:
       RUN_COLLECTSTATIC: "0"
     volumes:
       - /var/lib/novateh/indexnow:/srv/indexnow:ro
+      - /var/www/django_shop/media:/app/media:ro
     command: ["python", "manage.py", "process_indexnow"]
     depends_on: [web, ingress]
   webmaster_worker:

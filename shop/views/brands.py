@@ -3,7 +3,7 @@ Brand views
 """
 from rest_framework import status
 from rest_framework.views import APIView
-from rest_framework.generics import ListAPIView, CreateAPIView
+from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
@@ -14,7 +14,7 @@ from shop.catalog_view_helpers import build_brand_grouped_products_payload, get_
 from shop.model_utils import transliterate_slug
 from shop.models import Brand
 from shop.serializers import BrandSerializer, BrandCreateSerializer
-from shop.permissions import IsAdmin
+from shop.permissions import CatalogWritePermission, IsAdmin
 from shop.view_transport_helpers import (
     create_instance_from_request,
     require_uploaded_file,
@@ -36,8 +36,9 @@ from shop.view_transport_helpers import (
 class BrandListView(ListAPIView):
     """List all brands with optional name filter"""
     serializer_class = BrandSerializer
-    permission_classes = [AllowAny]
-    
+    permission_classes = [CatalogWritePermission]
+    write_permission = "shop.add_brand"
+
     def get_queryset(self):
         queryset = Brand.objects.visible()
         name = self.request.query_params.get('name')
@@ -53,13 +54,6 @@ class BrandListView(ListAPIView):
             )
         return queryset
 
-
-@extend_schema(tags=['brands'])
-class BrandCreateView(CreateAPIView):
-    """Create a new brand"""
-    serializer_class = BrandCreateSerializer
-    permission_classes = [IsAdmin]
-    
     @extend_schema(
         request=BrandCreateSerializer,
         responses={200: BrandSerializer}
@@ -73,7 +67,7 @@ class BrandCreateView(CreateAPIView):
 class BrandUploadMediaView(APIView):
     """Upload media file for a brand"""
     permission_classes = [IsAdmin]
-    
+
     @extend_schema(
         request={'multipart/form-data': {'type': 'object', 'properties': {'file': {'type': 'string', 'format': 'binary'}}}},
         responses={200: BrandSerializer}
@@ -93,7 +87,7 @@ class BrandUploadMediaView(APIView):
 class BrandProductsGroupedView(APIView):
     """Get brand with products grouped by category"""
     permission_classes = [AllowAny]
-    
+
     @extend_schema(
         responses={200: {
             'type': 'object',

@@ -59,7 +59,8 @@ def _claim(pages):
     if missing:
         # Never submit hidden or removed cards. A later republication is a new change.
         inactive = IndexNowPage.objects.filter(pk__in=missing)
-        inactive.filter(next_attempt__lte=now).delete()
+        # A baseline with no requests is disposable. Keep real delivery history.
+        inactive.filter(next_attempt__lte=now, sent_at=None, last_status=None, failures=0).delete()
         inactive.exclude(fingerprint="").update(fingerprint="")
     dirty = [path for path, digest in pages.items() if existing.get(path) != digest]
     if not dirty:

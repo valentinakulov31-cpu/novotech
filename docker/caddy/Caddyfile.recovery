@@ -6,6 +6,8 @@
 		Referrer-Policy strict-origin-when-cross-origin
 	}
 	@private path /admin /admin/* /static/imports/* /static/import_jobs/*
+	@backoffice path /{$ADMIN_URL_PATH} /{$ADMIN_URL_PATH}/*
+	header @backoffice X-Robots-Tag "noindex, nofollow"
 	handle @private {
 		respond 404
 	}

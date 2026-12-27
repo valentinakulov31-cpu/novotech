@@ -1,4 +1,5 @@
 from shop.models import Product
+from shop.services.public_assets import public_images, public_url
 from shop.seo import build_group_seo, build_product_seo
 
 
@@ -9,7 +10,7 @@ def serialize_public_group_summary(group, city=None) -> dict:
         "name": group.name,
         "slug": group.slug,
         "description": group.description,
-        "media": group.media,
+        "media": public_url(group.media),
         "seo": build_group_seo(group, city=city),
     }
 
@@ -27,7 +28,7 @@ def serialize_public_product_summary(product: Product, city=None, *, group_slug=
         "brand_id": product.brand_id,
         "group_slug": group_slug if group_slug is not None else (product.group.slug if product.group else None),
         "brand_slug": brand_slug if brand_slug is not None else (product.brand.slug if product.brand else None),
-        "media": product.media,
+        "media": public_images(product.media),
         "available": product.available,
         "seo": build_product_seo(product, city=city),
     }
@@ -90,6 +91,7 @@ def serialize_product_detail_payload(product: Product, city=None) -> dict:
             "sort_order": item.sort_order,
         }
         for item in product.gallery_items.all().order_by("sort_order", "id")
+        if public_url(item.url)
     ]
     if product.shared_gallery_id:
         gallery_items.extend(
@@ -104,6 +106,7 @@ def serialize_product_detail_payload(product: Product, city=None) -> dict:
                 "sort_order": item.sort_order,
             }
             for item in product.shared_gallery.items.all().order_by("sort_order", "id")
+            if public_url(item.url)
         )
 
     return {
@@ -123,6 +126,7 @@ def serialize_product_detail_payload(product: Product, city=None) -> dict:
                 "alt_text": item.alt_text,
             }
             for item in product.media_files.all().order_by("-is_primary", "sort_order", "id")
+            if public_url(item.url)
         ],
         "gallery": gallery_items,
         "certificates_list": [
@@ -136,6 +140,7 @@ def serialize_product_detail_payload(product: Product, city=None) -> dict:
                 "sort_order": item.sort_order,
             }
             for item in product.certificates.all().order_by("sort_order", "id")
+            if public_url(item.url)
         ],
         "attributes": [
             {

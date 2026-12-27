@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlparse
 
 from shop.models import City, Group, Product
+from shop.services.public_assets import public_url
 from shop.seo_specs import product_facts
 from shop.seo_common import (
     city_prepositional_phrase,
@@ -120,10 +121,10 @@ def group_default_keywords(group: Group, city: City | None = None) -> str:
 
 def product_og_image(product: Product) -> str | None:
     if isinstance(product.media, list):
-        first = next((item for item in product.media if isinstance(item, str) and item.strip()), None)
+        first = next((item for item in product.media if isinstance(item, str) and item.strip() and public_url(item)), None)
         if first:
             return first
-    primary = next((item for item in product.media_files.all() if item.url), None)
+    primary = next((item for item in product.media_files.all() if public_url(item.url)), None)
     if primary:
         return primary.url
     return None
@@ -172,7 +173,7 @@ def build_group_seo(group: Group, city: City | None = None) -> dict:
     default_canonical = f"/group/{group.slug}"
     canonical_url = own_canonical_url(render_template(group.seo_canonical_url, context), default_canonical)
     robots = first_non_empty(render_template(group.seo_robots, context), "index,follow")
-    og_image = first_non_empty(group.media)
+    og_image = public_url(group.media)
     return {
         "title": title,
         "h1": h1,

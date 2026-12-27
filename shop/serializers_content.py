@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.html import format_html_join
 from rest_framework import serializers
 
 from shop.models import (
@@ -88,6 +89,15 @@ class SliderSerializer(serializers.ModelSerializer):
 
 class HtmlContentSerializer(serializers.ModelSerializer):
     requisites_file = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "{schedule}" in data["html_second"]:
+            hours = (ContactInfo.objects.filter(status=PUBLISH_STATUS_PUBLISHED)
+                     .order_by("-updated_at", "-id").values_list("schedule", flat=True).first())
+            lines = format_html_join("", "<p>{}</p>", ((line,) for line in (hours or "").splitlines()))
+            data["html_second"] = data["html_second"].replace("{schedule}", lines)
+        return data
 
     def get_requisites_file(self, obj):
         # Keep links origin-relative when Angular SSR calls the internal API.

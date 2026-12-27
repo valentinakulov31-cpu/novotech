@@ -11,6 +11,7 @@ from shop.permissions import IsAdmin
 from shop.serializers import ProductCertificateSerializer
 from shop.services.media_assets import create_product_certificate_from_upload
 from shop.view_transport_helpers import require_uploaded_file
+from shop.services.public_assets import available
 
 
 @extend_schema(tags=['product-certificates'])
@@ -27,7 +28,7 @@ class ProductCertificateListView(ListAPIView):
     def get_queryset(self):
         product_id = self.kwargs['product_id']
         get_object_or_404(Product.objects.visible().only('pk'), pk=product_id)
-        return ProductCertificate.objects.filter(product_id=product_id).order_by('sort_order', 'id')
+        return available(ProductCertificate.objects.filter(product_id=product_id).order_by('sort_order', 'id'))
 
 
 @extend_schema(tags=['product-certificates'])

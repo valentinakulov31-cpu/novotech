@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError as ModelValidationError
+from django.db import DataError, IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
 from shop.file_utils import save_uploaded_file
@@ -15,7 +17,13 @@ def resolve_city_slug(city_slug):
 def create_instance_from_request(serializer_class, request, *, context=None):
     serializer = serializer_class(data=request.data, context=context or {})
     serializer.is_valid(raise_exception=True)
-    return serializer.save()
+    try:
+        with transaction.atomic():
+            return serializer.save()
+    except ModelValidationError as exc:
+        raise ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
+    except (DataError, IntegrityError) as exc:
+        raise ValidationError("Проверьте длину полей, ссылки на записи и уникальность данных.") from exc
 
 
 def validate_request_data(serializer_class, request, *, context=None):

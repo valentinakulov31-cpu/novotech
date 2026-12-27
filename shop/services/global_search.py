@@ -85,9 +85,10 @@ def build_global_search_payload(query: str, city_slug: str | None = None, debug:
     brand_fields = ["search_index"]
     characteristic_fields = ["search_index"]
 
+    visible_groups = public_groups()
     groups = (
         apply_ranked_search(
-            public_groups().select_related("parent"),
+            visible_groups.select_related("parent"),
             query,
             exact_fields=group_fields,
             fuzzy_fields=group_fields,
@@ -108,7 +109,7 @@ def build_global_search_payload(query: str, city_slug: str | None = None, debug:
     )
     characteristics = (
         apply_ranked_search(
-            Characteristic.objects.filter(group__in=public_groups()).select_related("group", "group__parent"),
+            Characteristic.objects.filter(group__in=visible_groups).select_related("group", "group__parent"),
             query,
             exact_fields=characteristic_fields,
             fuzzy_fields=characteristic_fields,

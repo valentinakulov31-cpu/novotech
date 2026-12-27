@@ -1,4 +1,5 @@
 from shop.models import Product
+from shop.services.public_assets import public_url
 from shop.product_presenters import serialize_public_group_summary, serialize_public_product_summary
 from shop.seo import build_group_seo
 from shop.services.catalog_ranking import ranked
@@ -13,7 +14,7 @@ def build_group_tree(groups, city=None):
             "name": group.name,
             "slug": group.slug,
             "description": group.description,
-            "media": group.media,
+            "media": public_url(group.media),
             "seo": build_group_seo(group, city=city),
             "children": [],
         }
@@ -61,7 +62,8 @@ def build_group_with_products_payload(group, *, city=None):
 
 
 def build_brand_grouped_products_payload(brand, *, city=None):
-    products = Product.objects.visible().filter(brand=brand).select_related("group").order_by("name", "id")
+    products = (Product.objects.visible().filter(brand=brand).select_related("group", "brand")
+                .prefetch_related("media_files").order_by("name", "id"))
     grouped = {}
     group_order = {}
     for product in products:
@@ -94,7 +96,7 @@ def build_brand_grouped_products_payload(brand, *, city=None):
             "id": brand.id,
             "name": brand.name,
             "slug": brand.slug,
-            "media": brand.media,
+            "media": public_url(brand.media),
         },
         "categories": [grouped[key] for key in sorted(grouped, key=group_order.__getitem__)],
     }
