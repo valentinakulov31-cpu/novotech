@@ -14,23 +14,31 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true")
+        parser.add_argument("--descriptions", action="store_true", help="Reviewed short-description replacements")
 
     @transaction.atomic
     def handle(self, *args, **options):
-        rows = json.loads((settings.BASE_DIR / "ops/catalog_leads.json").read_text(encoding="utf-8"))
+        name = "catalog_descriptions.json" if options["descriptions"] else "catalog_leads.json"
+        rows = json.loads((settings.BASE_DIR / "ops" / name).read_text(encoding="utf-8"))
         count = 0
         for row in rows:
             # Lock only the product, not the nullable outer join to the brand.
             product = Product.objects.visible().select_for_update(of=("self",)).filter(slug=row["slug"]).first()
             if not product:
                 raise CommandError(f"Unknown or hidden: {row['slug']}")
-            prefix = row["lead"] + "\n\n"
             original = product.description or ""
-            if original.startswith(prefix):
-                continue
+            if options["descriptions"]:
+                replacement = row["description"]
+                if original == replacement:
+                    continue
+            else:
+                prefix = row["lead"] + "\n\n"
+                if original.startswith(prefix):
+                    continue
+                replacement = prefix + original
             if hashlib.sha256(original.encode()).hexdigest() != row["source"]:
                 raise CommandError(f"Review edited description: {product.slug}")
-            product.description = prefix + original
+            product.description = replacement
             fields = ["description"]
             if heading := row.get("heading"):
                 for key, value in (("seo_h1", heading), ("seo_title", f"{heading} | Новатех")):

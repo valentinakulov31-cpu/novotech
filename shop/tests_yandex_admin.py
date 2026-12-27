@@ -97,6 +97,17 @@ class YandexAdminTests(TestCase):
         store_reports({RECRAWL: {"/product/pipe": dict(task, state="IN_PROGRESS")}}, "CSV")
         self.assertEqual(YandexReport.objects.get(pk=RECRAWL).pages["/product/pipe"], task)
 
+    def test_recrawl_csv_merges_duplicates_and_does_not_infer_search_state(self):
+        url = "https://nvt24.ru/product/pipe"
+        data = (f"url,added,state\n{url},2026-12-27T11:04:00+07:00,DONE\n"
+                f"{url},2026-12-27T04:04:00Z,IN_PROGRESS")
+        self.assertRedirects(self.client.post(self.path, {RECRAWL: csv_file(data)}), self.path)
+        report = YandexReport.objects.get(pk=RECRAWL)
+        self.assertEqual(report.pages, {"/product/pipe": {"added": "2026-12-27T04:04:00+00:00", "state": "DONE"}})
+        bad = self.client.post(self.path, {RECRAWL: csv_file(data.replace("+07:00", ""))})
+        self.assertContains(bad, "Проверьте CSV")
+        self.assertEqual(self.client.get(self.path).context["totals"]["found"], 0)
+
     def test_latest_observation_wins_over_last_visit(self):
         store_reports({EXCLUDED: {"/product/pipe": {"date": "2026-12-20", "reason": "OTHER", "target": ""}}}, "CSV")
         store_reports({SEARCH: {"/product/pipe": {"date": "2026-12-15"}}}, "API")

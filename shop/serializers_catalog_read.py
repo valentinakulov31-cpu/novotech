@@ -1,3 +1,5 @@
+from functools import cached_property
+
 from rest_framework import serializers
 
 from shop.models import (
@@ -111,18 +113,34 @@ class ProductSerializer(SeoContextSerializerMixin, serializers.ModelSerializer):
             "certificates_list",
         ]
 
+    @cached_property
+    def _media_files(self):
+        return ProductMediaSerializer(many=True)
+
+    @cached_property
+    def _product_gallery(self):
+        return ProductGalleryItemSerializer(many=True)
+
+    @cached_property
+    def _shared_gallery(self):
+        return SharedProductGalleryItemSerializer(many=True)
+
+    @cached_property
+    def _certificates(self):
+        return ProductCertificateSerializer(many=True)
+
     def get_media_list(self, obj):
-        return ProductMediaSerializer(available(obj.media_files.all()), many=True).data
+        return self._media_files.to_representation(available(obj.media_files.all()))
 
     def get_gallery(self, obj):
-        product_items = ProductGalleryItemSerializer(available(obj.gallery_items.all()), many=True).data
+        product_items = self._product_gallery.to_representation(available(obj.gallery_items.all()))
         shared_items = []
         if obj.shared_gallery_id:
-            shared_items = SharedProductGalleryItemSerializer(available(obj.shared_gallery.items.all()), many=True).data
+            shared_items = self._shared_gallery.to_representation(available(obj.shared_gallery.items.all()))
         return [*product_items, *shared_items]
 
     def get_certificates_list(self, obj):
-        return ProductCertificateSerializer(available(obj.certificates.all()), many=True).data
+        return self._certificates.to_representation(available(obj.certificates.all()))
 
     def get_seo(self, obj):
         return build_product_seo(obj, city=self._resolved_city())

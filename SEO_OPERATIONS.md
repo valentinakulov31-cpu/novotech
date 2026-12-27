@@ -51,7 +51,30 @@ validation (202) and failures retry with backoff up to six hours. For a
 persistent 403, verify that the public proof matches the mounted file.
 Use `--once` to process one due batch manually (this is not a dry run).
 
+## Recovery checklist
+
+For the second editorial batch use apply_catalog_leads --descriptions with
+the same preview, backup and --apply procedure. A replacement is only applied
+to the reviewed source hash; the original description is retained in backup.
+
+The public contacts page supports the literal placeholder `{schedule}` in the
+second company HTML block. Edit the working hours in the published ContactInfo
+entry; the footer and the placeholder then display the same escaped text.
+Use the placeholder on its own outside a paragraph.
+
+Storefront presenters and the IndexNow worker must share the same media volume.
+Missing local uploads remain in the database, admin and exports. After a restore
+allow up to one minute for cached API responses and ten for reconciliation.
+The restore_catalog_assets management command is for operator-reviewed archives
+only; run without --apply first. It verifies checksums, SKU, role and original
+record sizes; new documents require individual review, not just a filename match.
+
 ## Product search report
+
+For manual queue updates use a separate normalized UTF-8 CSV with headers
+url,added,state and ISO 8601 timestamps with zone. This merges observed tasks,
+not requests to send. A DONE row is not a search result. Only load new reports,
+not archived snapshots; when reports disagree, the most recently loaded wins.
 
 Open Products > Индексация Яндекса, or the SEO tab on a product. All times
 are Krasnoyarsk local time. Reports are read without external requests. The

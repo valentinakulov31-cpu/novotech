@@ -2,7 +2,7 @@
 import csv
 import io
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from django.db import transaction
@@ -52,6 +52,8 @@ def read_csv_report(upload, kind):
         headers = {"url", "lastAccess", "title"}
         if kind == EXCLUDED:
             headers.update(("status", "target", "httpCode"))
+        elif kind == RECRAWL:
+            headers = {"url", "added", "state"}
         if set(reader.fieldnames or []) != headers:
             raise ValueError("Проверьте тип выгрузки и заголовки CSV.")
         pages = {}
@@ -65,6 +67,13 @@ def read_csv_report(upload, kind):
             has_site = True
             if not path:
                 continue
+            if kind == RECRAWL:
+                stamp = datetime.fromisoformat(row["added"])
+                if stamp.tzinfo is None or row["state"] not in TASK_LABELS:
+                    raise ValueError("Укажите часовой пояс и статус заявки.")
+                task = {"added": stamp.astimezone(timezone.utc).isoformat(), "state": row["state"]}
+                _merge_task(pages, path, task)
+                continue
             if path in pages:
                 raise ValueError("В выгрузке повторяются адреса. Нужен отчёт за один период.")
             date = datetime.strptime(row["lastAccess"], "%d.%m.%Y").date() if row["lastAccess"] else None
@@ -76,9 +85,18 @@ def read_csv_report(upload, kind):
             pages[path] = entry
     except (csv.Error, UnicodeError) as exc:
         raise ValueError("Нужен CSV в кодировке UTF-8 из Яндекс Вебмастера.") from exc
-    if not has_site:
+    if not has_site or (kind == RECRAWL and not pages):
         raise ValueError(f"Нет страниц https://{SITE}/. Проверьте сайт в Вебмастере.")
     return pages
+
+
+def _merge_task(pages, path, task):
+    old = pages.get(path)
+    if not old or task["added"] > old["added"]:
+        pages[path] = task
+    elif task["added"] == old["added"] and old["state"] not in ("DONE", "FAILED"):
+        if old["state"] == "SUBMITTED" or task["state"] != "SUBMITTED":
+            pages[path] = task
 
 
 @transaction.atomic
@@ -89,9 +107,6 @@ def store_reports(reports, source):
             previous = YandexReport.objects.select_for_update().filter(pk=kind).first()
             merged = previous.pages if previous else {}
             for path, task in pages.items():
-                old = merged.get(path)
-                if (not old or task["added"] > old["added"] or
-                        (task["added"] == old["added"] and old["state"] not in ("DONE", "FAILED"))):
-                    merged[path] = task
+                _merge_task(merged, path, task)
             pages = merged
         YandexReport.objects.update_or_create(pk=kind, defaults={"pages": pages, "source": source})

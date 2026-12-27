@@ -7,18 +7,23 @@ from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 
-from shop.services.yandex_reports import EXCLUDED, SEARCH, read_csv_report, store_reports
+from shop.services.yandex_reports import EXCLUDED, RECRAWL, SEARCH, read_csv_report, store_reports
 from shop.services.yandex_status import DELIVERY_LABELS, SEARCH_LABELS, report_rows
 
 
 class ReportUpload(forms.Form):
     search = forms.FileField(label="Все страницы", required=False)
     excluded = forms.FileField(label="Исключённые страницы", required=False)
+    recrawl = forms.FileField(
+        label="Заявки переобхода", required=False,
+        help_text="Отдельный CSV: url,added,state. Время в ISO 8601 с часовым поясом. "
+                  "Статусы: SUBMITTED, IN_PROGRESS, DONE, FAILED. История дополняется.",
+    )
 
     def clean(self):
         data = super().clean()
         self.reports = {}
-        for kind in (SEARCH, EXCLUDED):
+        for kind in (SEARCH, EXCLUDED, RECRAWL):
             if data.get(kind):
                 try:
                     self.reports[kind] = read_csv_report(data[kind], kind)

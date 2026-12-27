@@ -126,12 +126,17 @@ def _search_text_from_values(values):
     return " ".join(parts)
 
 
+@lru_cache(maxsize=16384)
+def _normalize_catalog_word(word):
+    return normalize_search_token(word)
+
+
 @lru_cache(maxsize=1024)
 def _tokenize_search_words(value):
     words = []
     seen = set()
     for raw_word in str(value or "").split():
-        word = normalize_search_token(raw_word)
+        word = _normalize_catalog_word(raw_word)
         if len(word) < 3 or word in seen:
             continue
         seen.add(word)
