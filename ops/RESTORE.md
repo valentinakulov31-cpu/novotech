@@ -1,5 +1,15 @@
 # Recovering a single-host deployment
 
+On the recovery host install the two ops/novateh-backup.* units into
+/etc/systemd/system/, reload systemd, start novateh-backup.service once
+and enable --now novateh-backup.timer. Inspect journalctl -u novateh-backup.
+The last seven successful UTC-named snapshots in /var/backups/novateh
+contain a checked shop.dump and media/ (unchanged files hard-linked between
+backups). Never edit a snapshot in place. Copy media back with its owner and
+permissions, not hard links. Monitor free space and failed units. This local
+rollback mechanism cannot protect against loss of the server or disk.
+Keep an independent encrypted off-host copy and test restores regularly.
+
 Keep the database dump, media archive, and production environment file in
 separate encrypted backups. A database dump contains file references, not the
 files in the media volume. Do not publish a dump, import workbook, or report

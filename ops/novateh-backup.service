@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up Novateh database and media
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/novateh/backend/ops/backup_catalog.py
+Nice=15
+IOSchedulingClass=idle
+UMask=0077
+PrivateTmp=yes
